@@ -80,7 +80,7 @@ class Runtime(val svc: BotService) {
                     null
                 }
             } catch (e: Throwable) {
-                if (ativo && causaNaoParado(e)) { Log.i("Erro no script: " + msgErro(e)); }
+                if (ativo && causaNaoParado(e)) { Log.i("Erro no script: " + msgErro(e)); stop() }
             }
         }
         threads.add(t)
