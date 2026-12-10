@@ -15,7 +15,7 @@ import java.net.URL
  */
 object Updater {
     const val REPO = "suportereigames-droid/bot-aoe"
-    private const val RAW = "https://raw.githubusercontent.com/$REPO/main/"
+    private const val RAW = "https://api.github.com/repos/$REPO/contents/"
 
     fun arqBot(c: Context) = File(c.filesDir, "aoe_bot.js")
     fun arqVer(c: Context) = File(c.filesDir, "versao.txt")
@@ -32,6 +32,7 @@ object Updater {
         val con = URL(url).openConnection() as HttpURLConnection
         con.setRequestProperty("Cache-Control", "no-cache")
         con.setRequestProperty("User-Agent", "BotAoE")
+        if (url.contains("/contents/")) con.setRequestProperty("Accept", "application/vnd.github.raw")
         con.connectTimeout = 15000; con.readTimeout = 30000
         if (con.responseCode != 200) throw Exception("erro ${con.responseCode}")
         return con.inputStream.bufferedReader().readText()
