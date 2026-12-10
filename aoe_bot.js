@@ -19,12 +19,12 @@ try {
 // ---------------- CONFIGURAÇÕES SALVAS ----------------
 var store = storages.create("aoe_bot_cfg");
 var PADRAO = {
-  tribos: true, energiaMin: 50, intervalo: 20, intervaloFarm: 10,
+  tribos: true, energiaMin: 50, intervalo: 20, intervaloFarm: 20,
   farmar: false, madeira: 0, pedra: 0, ouro: 0, alimento: 0,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
-  construir: false, intervaloConst: 10, adiarConst: 60, usarItens: false,
+  construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, energiaMax: 100,
-  treinar: false, intervaloTreino: 10, usarItensT: true, treinarMenos: false,
+  treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
   prints: true, teste: false
 };
 function lerCfg() {
@@ -34,6 +34,11 @@ function lerCfg() {
 }
 var CFG = lerCfg();
 // Treino: quantidade MÁXIMA (não diminui) e usa itens de recurso se tiver. Ajusta uma vez quem já tinha a versão antiga.
+// Novos tempos padrão (dez/2026): construção e treino 30 min, farm 20 min. Ajusta uma vez.
+if (!store.get("migTempos1", false)) {
+  CFG.intervaloConst = 30; CFG.intervaloTreino = 30; CFG.intervaloFarm = 20;
+  store.put("intervaloConst", 30); store.put("intervaloTreino", 30); store.put("intervaloFarm", 20); store.put("migTempos1", true);
+}
 if (!store.get("migTreino1", false)) {
   CFG.treinarMenos = false; CFG.usarItensT = true;
   store.put("treinarMenos", false); store.put("usarItensT", true); store.put("migTreino1", true);
@@ -168,7 +173,7 @@ var painel = floaty.rawWindow(
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
-          <Switch id="ajudaAlianca" text="Ajuda da aliança (a cada 5 min)" textSize="15sp" textStyle="bold" layout_weight="1"/>
+          <Switch id="ajudaAlianca" text="Ajuda da aliança (a cada 10 min)" textSize="15sp" textStyle="bold" layout_weight="1"/>
         </horizontal>
         <horizontal gravity="center_vertical" marginTop="4">
           <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
@@ -1097,7 +1102,7 @@ function entrarNoAberto(desc) {
     comicioDeNovoEm = Date.now() + 60000;
     return "a tropa 1 está ocupada agora, tento de novo daqui a pouco";
   }
-  tropa1LivreEm = Date.now() + CFG.tempoCom * 60000;
+  tropa1LivreEm = Date.now() + 90000;   // até o jogo mostrar o bonequinho verde / berrante azul
   voltarDetalhes();   // essa tela não fecha sozinha
  
   return "OK: tropa 1 foi para o comício " + desc;
@@ -1131,7 +1136,7 @@ function comicios() {
     var imv = tela(), minha = listaAberta(imv) && minhaNaLista(imv);
     imv.recycle();
     if (minha) {
-      tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + CFG.tempoCom * 60000);
+      tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
       return "a tropa 1 já está num comício (bonequinho verde), só vigiando";
     }
   }
@@ -1140,7 +1145,7 @@ function comicios() {
   // Se algum comício já tem o bonequinho verde, a tropa 1 já está lá
   if (r.minha) {
    
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + CFG.tempoCom * 60000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
   // Vários: rola a lista inteira para ver TODOS (não só os que cabem na tela), confere um por um
@@ -1148,7 +1153,7 @@ function comicios() {
   var todos = todasAsLinhas();
   console.log("Comícios na lista (todos): " + todos.length);
   if (todasAsLinhas.minha) {   // rolando a lista apareceu o bonequinho verde numa linha que estava escondida
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + CFG.tempoCom * 60000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
   if (!todos.length) return "nenhum comício de ataque esperando (com 20 s ou mais)";
@@ -1316,7 +1321,7 @@ function vigiarComicio(rodar) {
   var jaNoComicio = achaEmImg(im3, "hornp", [1200, 90, 240, 620]) || (listaAberta(im3) && minhaNaLista(im3));
   im3.recycle();
   if (jaNoComicio) {
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 60000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
     return;
   }
   // Se a tropa 1 já está num comício e o berrante não mudou (mesmo número), não abre a lista de novo
@@ -2044,7 +2049,7 @@ function bot() {
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.ajudaAlianca && Date.now() >= proxAjuda) {
-        proxAjuda = Date.now() + 5 * 60000;
+        proxAjuda = Date.now() + 10 * 60000;
         var ra = ajudaAlianca();
         if (ra) log("Ajuda da aliança: " + ra);
       }
