@@ -20,7 +20,7 @@ try {
 var store = storages.create("aoe_bot_cfg");
 var PADRAO = {
   tribos: true, energiaMin: 50, intervalo: 20, intervaloFarm: 20,
-  farmar: false, madeira: 0, pedra: 0, ouro: 0, alimento: 0,   // nº de tropas em cada recurso (total até 4)
+  farmar: false, madeira: 1, pedra: 1, ouro: 1, alimento: 1,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, energiaMax: 100,
@@ -46,6 +46,10 @@ if (!store.get("migTreino1", false)) {
 var RECURSOS = ["madeira", "pedra", "ouro", "alimento"];
 var TROPAS_FARM = 4;   // 5 tropas no total: 1 para tribos, 4 para farmar
 RECURSOS.forEach(function (r) { CFG[r] = Number(CFG[r]) || 0; });   // (versões antigas salvavam true/false)
+// Nunca deixa o farm com 0 tropas (ligado e sem farmar sem ninguém perceber): volta para 1 em cada recurso
+if (RECURSOS.reduce(function (t, r) { return t + CFG[r]; }, 0) == 0) {
+  RECURSOS.forEach(function (r) { CFG[r] = 1; store.put(r, 1); });
+}
 function totalFarm() { var t = 0; RECURSOS.forEach(function (r) { t += CFG[r]; }); return t; }
 
 
@@ -267,6 +271,7 @@ function mostrarCfg() {
     painel.dVal.setText(CFG.distMax + " km");
     painel.tVal.setText(CFG.tempoCom + " min");
     painel.farmar.setChecked(CFG.farmar);
+    painel.farmar.setText("Farmar recursos (" + totalFarm() + (totalFarm() == 1 ? " tropa)" : " tropas)"));
     RECURSOS.forEach(function (r) { painel[r + "V"].setText(String(CFG[r])); });
     painel.tropasLivres.setText("Tropas para farmar: " + totalFarm() + " de " + TROPAS_FARM + " (1 tropa fica para as tribos)");
     painel.prints.setChecked(CFG.prints);
@@ -360,7 +365,10 @@ ui.run(function () {
   painel.tMenos.click(function () { ajusta("tempoCom", -1, 1, 30); });
   painel.tMais.click(function () { ajusta("tempoCom", 1, 1, 30); });
   RECURSOS.forEach(function (r) {
-    painel[r + "M"].click(function () { ajusta(r, -1, 0, 4); });
+    painel[r + "M"].click(function () {
+      if (CFG[r] > 0 && totalFarm() <= 1) { toast("Precisa de pelo menos 1 tropa. Para não farmar, desligue a chave."); return; }
+      ajusta(r, -1, 0, 4);
+    });
     painel[r + "P"].click(function () {
       if (totalFarm() >= TROPAS_FARM) { toast("Já usou as " + TROPAS_FARM + " tropas de farm"); return; }
       ajusta(r, 1, 0, 4);
