@@ -23,7 +23,7 @@ var PADRAO = {
   farmar: false, madeira: 0, pedra: 0, ouro: 0, alimento: 0,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 10, adiarConst: 60, usarItens: false,
-  explorar: false, intervaloExpl: 30,
+  explorar: false,
   treinar: false, intervaloTreino: 10, usarItensT: false, treinarMenos: true,
   prints: true, teste: false
 };
@@ -163,17 +163,11 @@ var painel = floaty.rawWindow(
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
-          <Switch id="explorar" text="Exploração: ajudar aliados" textSize="15sp" textStyle="bold" layout_weight="1"/>
+          <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
           <button id="explorarSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
         <vertical id="explorarCfg" visibility="gone" padding="10 0 0 6" bg="#10000000">
-          <text text="Bússola → Exploração: toca em cada mãozinha azul → AJUDAR (quando acabam, espera o horário de atualização) e atribui o pergaminho verde com Seleção automática (5 de energia)." textSize="11sp" textColor="#777777"/>
-          <horizontal gravity="center_vertical">
-            <text text="Conferir no máximo a cada" textSize="13sp" layout_weight="1"/>
-            <button id="xMenos" text="−" w="44" h="40"/>
-            <text id="xVal" w="64" gravity="center" textSize="14sp" textStyle="bold"/>
-            <button id="xMais" text="+" w="44" h="40"/>
-          </horizontal>
+          <text text="Confere ao ligar o bot: faz as missões (mãozinhas → AJUDAR, pergaminho verde → ATRIBUIR). Sem missões, guarda o horário de atualização e só volta quando ele chegar." textSize="11sp" textColor="#777777"/>
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
@@ -264,7 +258,6 @@ function mostrarCfg() {
     painel.usarItens.setChecked(CFG.usarItens);
     painel.treinar.setChecked(CFG.treinar);
     painel.explorar.setChecked(CFG.explorar);
-    painel.xVal.setText(CFG.intervaloExpl + " min");
     painel.usarItensT.setChecked(CFG.usarItensT);
     painel.treinarMenos.setChecked(CFG.treinarMenos);
     painel.rVal.setText(CFG.intervaloTreino + " min");
@@ -330,8 +323,6 @@ ui.run(function () {
   painel.fMais.click(function () { ajusta("intervaloFarm", 5, 5, 240); });
   painel.nMenos.click(function () { ajusta("comNivelMin", -1, 1, 30); });
   painel.nMais.click(function () { ajusta("comNivelMin", 1, 1, 30); });
-  painel.xMenos.click(function () { ajusta("intervaloExpl", -10, 10, 480); });
-  painel.xMais.click(function () { ajusta("intervaloExpl", 10, 10, 480); });
   painel.rMenos.click(function () { ajusta("intervaloTreino", -5, 5, 240); });
   painel.rMais.click(function () { ajusta("intervaloTreino", 5, 5, 240); });
   painel.kMenos.click(function () { ajusta("intervaloConst", -5, 5, 240); });
@@ -1596,11 +1587,13 @@ function pergaminho() {
   return "pergaminho atribuído";
 }
 function abrirExploracao() {
-  var img = tela(), b = achaEmImg(img, "bussola", [100, 640, 160, 120]);
-  img.recycle();
-  if (!b) return false;
-  toca(real(b));
-  espera(1500, 2200);
+  // Depois do AJUDAR o jogo pode voltar sozinho para a tela de Missões: aí não precisa da bússola
+  for (var t = 0; t < 6 && !acha("missoes"); t++) {
+    var img = tela(), b = achaEmImg(img, "bussola", [100, 640, 160, 120]);
+    img.recycle();
+    if (b) { toca(real(b)); espera(1500, 2200); break; }
+    sleep(1000);
+  }
   if (!esperaAchar("missoes", 5)) return false;
   toca(real(ABA_EXPLORACAO));
   espera(1500, 2200);
@@ -1610,18 +1603,18 @@ function exploracao() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
   fecharLista();
-  var feitas = 0, ajudas = Date.now() >= explProxima;
+  var feitas = 0;
   for (var k = 0; k < 8; k++) {
     if (!abrirExploracao()) { voltarTela(); garantirMapa(); return "falhou: não abriu Missões → Exploração" + (feitas ? " (ajudei " + feitas + ")" : ""); }
     var im = tela();
-    var mao = ajudas ? achaEmImg(im, "mao", [392, 150, 1048, 650]) : null;
+    var mao = achaEmImg(im, "mao", [392, 150, 1048, 650]);
     var seg = segundosDoTexto(lerTexto(im, [297, 222, 95, 28], 3));
     im.recycle();
     if (!mao) {
-      if (ajudas && seg !== null) {
+      if (seg !== null) {
         explProxima = Date.now() + (seg + 60) * 1000;
         store.put("explProxima", explProxima);
-        console.log("Exploração: novas ajudas em " + Math.round(seg / 60) + " min");
+        console.log("Exploração: próxima atualização em " + Math.round(seg / 60) + " min");
       }
       var pg = pergaminho();
       voltarTela(); garantirMapa();
@@ -1690,8 +1683,9 @@ function bot() {
         if (rc.indexOf("sem recursos") == 0) log("Construção: sem recursos, tento de novo em " + adia + " min");
       }
       if (rodando && CFG.explorar && Date.now() >= proxExpl) {
-        rodar("Exploração", exploracao);
-        proxExpl = Date.now() + Math.max(10, CFG.intervaloExpl) * 60000;
+        var rx = rodar("Exploração", exploracao) || "";
+        // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
+        proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
       }
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
         rodar("Treino", treinar);

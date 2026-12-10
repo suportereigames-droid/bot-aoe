@@ -30,6 +30,8 @@ class BotService : Service() {
     private var projection: MediaProjection? = null
     private var display: VirtualDisplay? = null
     private var reader: ImageReader? = null
+    /** Última tela capturada: se a tela não mudou, o Android não manda imagem nova, então reaproveita esta. */
+    private var ultima: Mat? = null
     private var capW = 0
     private var capH = 0
     private val lock = Object()
@@ -93,6 +95,7 @@ class BotService : Service() {
         try { display?.release() } catch (_: Exception) {}
         try { reader?.close() } catch (_: Exception) {}
         display = null; reader = null
+        ultima?.release(); ultima = null
     }
 
     /** Garante que a tela virtual tem o tamanho/orientação atuais. */
@@ -118,7 +121,18 @@ class BotService : Service() {
                 if (img != null) break
                 Thread.sleep(50)
             }
-            if (img == null) throw IllegalStateException("a captura não devolveu imagem")
+            if (img == null) {
+                val u = ultima
+                if (u != null) return u.clone()
+                // Sem imagem nova e sem cópia: recria a tela virtual e tenta mais uma vez
+                liberar(); prepararDisplay()
+                for (i in 0 until 40) {
+                    img = reader!!.acquireLatestImage()
+                    if (img != null) break
+                    Thread.sleep(50)
+                }
+                if (img == null) throw IllegalStateException("a captura não devolveu imagem")
+            }
             try {
                 val plane = img.planes[0]
                 val rowStride = plane.rowStride
@@ -131,6 +145,7 @@ class BotService : Service() {
                 val out = Mat()
                 wide.submat(0, h, 0, w).copyTo(out)
                 wide.release()
+                ultima?.release(); ultima = out.clone()
                 return out
             } finally { img.close() }
         }
