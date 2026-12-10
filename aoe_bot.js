@@ -1005,7 +1005,10 @@ function enviarTropa(t, r, est) {
   if (!mob) return "falhou: sumiu o botão MOBILIZAR";
   toca(mob);
   espera(2000, 3000);
-  if (acha("mob")) { fecharTropas(); return "falhou: o MOBILIZAR não funcionou (tropa " + t + ")"; }
+  // A tela às vezes demora para fechar depois do MOBILIZAR: espera até ~6 s antes de dizer que não foi
+  var ainda = true;
+  for (var w = 0; w < 6 && ainda; w++) { ainda = !!acha("mob"); if (ainda) sleep(1000); }
+  if (ainda) { fecharTropas(); return "falhou: o MOBILIZAR não funcionou (tropa " + t + ")"; }
   est[t] = "ocupado";
   return "ok:" + t;
 }
