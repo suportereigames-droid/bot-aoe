@@ -2398,7 +2398,17 @@ function ajudaAlianca() {
       for (var j2 = 0; j2 < 16 && !b; j2++) { b = acha("ajtodos"); if (!b) sleep(500); }
     }
   }
-  if (b) { toca(b); espera(1500, 2200); r = "OK: ajudei todos"; }
+  if (b) {
+    // O jogo às vezes ignora o toque: confere se o AJUDAR TODOS sumiu; se não, toca de novo (até 3 vezes)
+    for (var tt = 0; tt < 3 && b; tt++) {
+      if (tt) log("Ajuda da aliança: o AJUDAR TODOS não respondeu, tocando de novo");
+      toca(b); espera(1800, 2500);
+      b = null;
+      for (var j3 = 0; j3 < 4 && !b; j3++) { b = acha("ajtodos"); if (!b) sleep(400); }
+    }
+    if (!b) r = "OK: ajudei todos";
+    else { registrarErro("Ajuda da aliança: toquei 3 vezes no AJUDAR TODOS e os pedidos continuaram"); r = "falhou: toquei no AJUDAR TODOS 3 vezes e os pedidos continuaram (print salvo)"; }
+  }
   else if (!acha("assist")) registrarErro("Ajuda da aliança: não vi a Assistência nem o AJUDAR TODOS");
   sairDasTelas();                            // Assistência → Aliança → jogo
   garantirMapa();
