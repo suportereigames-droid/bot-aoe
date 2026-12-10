@@ -543,7 +543,10 @@ function resumir(m) {
   if (m.length > 60) m = m.substring(0, 58) + "…";
   return m;
 }
-function log(m) { console.log(m); toast(resumir(m)); status(resumir(m)); }
+// O que o bot está fazendo agora: vai junto com cada print de erro / tela desconhecida
+var TAREFA = "começando", PASSOS = [];
+function anotaPasso(m) { PASSOS.push(String(m)); if (PASSOS.length > 6) PASSOS.shift(); }
+function log(m) { anotaPasso(m); console.log(m); toast(resumir(m)); status(resumir(m)); }
 function parar() { if (!rodando) throw "parado pelo usuário"; }
 // sleep que respeita o botão PARAR
 function dorme(ms) {
@@ -569,13 +572,47 @@ function registrarErro(msg) {
       images.save(img, PASTA + foto, "jpg", 80);
       img.recycle();
     } catch (e) { foto = "(sem print: " + e + ")"; }
-    files.append(PASTA + "erros.txt", ts + " | " + msg + " | " + foto + "\n");
+    files.append(PASTA + "erros.txt", ts + " | tarefa: " + TAREFA + " | " + msg + " | " + foto + "\n");
     console.log("Print do erro: " + foto);   // aparece no Registro, para saber o nome do arquivo
     // guarda só os 50 prints mais recentes
     var lista = files.listDir(PASTA, function (n) { return n.indexOf("erro_") == 0; });
     lista.sort();
     for (var i = 0; i < lista.length - 50; i++) files.remove(PASTA + lista[i]);
   } catch (e) { console.log("Não consegui salvar o erro: " + e); }
+}
+
+// ---------------- TELAS DESCONHECIDAS ----------------
+// Quando o bot cai numa tela que não sabe sair, guarda o print numerado numa pasta própria
+// (Download/aoe_bot/telas) e anota em telas.txt: número, hora, tarefa, últimos passos e o motivo.
+// Depois você manda o print e a gente decide qual botão ele deve tocar naquela tela.
+var PASTA_TELAS = PASTA + "telas/";
+var telaUltima = {};   // evita salvar a mesma tela várias vezes seguidas
+function telaDesconhecida(motivo) {
+  try {
+    // Se o que está na frente não é o jogo (ex.: você abriu o Registro), não é tela do jogo: não salva
+    var pk = ""; try { pk = String(currentPackage() || ""); } catch (e) {}
+    if (pk && pk.indexOf("aoemobile") < 0) { console.log("(tela desconhecida ignorada: o jogo não está na frente, está " + pk + ")"); return; }
+    var chave = TAREFA + "|" + motivo;
+    if (telaUltima[chave] && Date.now() - telaUltima[chave] < 10 * 60000) return;
+    telaUltima[chave] = Date.now();
+    files.ensureDir(PASTA_TELAS);
+    var n = (store.get("telaNum", 0) || 0) + 1;
+    store.put("telaNum", n);
+    var num = ("00" + n).slice(-3), ts = agora(), foto = "tela_" + num + "_" + ts + ".jpg";
+    try { var img = tela(); images.save(img, PASTA_TELAS + foto, "jpg", 85); img.recycle(); }
+    catch (e) { foto = "(sem print: " + e + ")"; }
+    var txt = "Tela nº " + num + "  (" + ts.replace("_", " ") + ")\n" +
+      "  Tarefa: " + TAREFA + "\n" +
+      "  Motivo: " + motivo + "\n" +
+      "  Últimos passos: " + (PASSOS.length ? PASSOS.join("  →  ") : "-") + "\n" +
+      "  Print: " + foto + "\n\n";
+    files.append(PASTA_TELAS + "telas.txt", txt);
+    log("Tela desconhecida nº " + num + " (" + TAREFA + "): print salvo em aoe_bot/telas");
+    // guarda as 100 mais recentes
+    var lista = files.listDir(PASTA_TELAS, function (x) { return x.indexOf("tela_") == 0; });
+    lista.sort();
+    for (var i = 0; i < lista.length - 100; i++) files.remove(PASTA_TELAS + lista[i]);
+  } catch (e) { console.log("Não consegui salvar a tela desconhecida: " + e); }
 }
 
 function espera(a, b) { dorme(random(a, b)); }
@@ -741,11 +778,17 @@ function irProMapa() {
   // Ficou preso numa tela com a setinha de voltar (Aliança, Missões...): volta até a tela principal
   if (sairDasTelas()) { lupa = acha("lupa"); if (lupa) return lupa; }
   var mapa = esperaAchar("mapa", 5);
-  if (!mapa) { log("Não achei nem a lupa nem o botão do mapa"); return null; }
+  if (!mapa) {
+    log("Não achei nem a lupa nem o botão do mapa");
+    telaDesconhecida("não achei a lupa nem o botão do mapa (não sei sair desta tela)");
+    return null;
+  }
   log("Indo para o mapa");
   toca(mapa);
   espera(3000, 4000);
-  return esperaAchar("lupa", 10);
+  var l2 = esperaAchar("lupa", 10);
+  if (!l2) telaDesconhecida("toquei no mapa mas a lupa não apareceu");
+  return l2;
 }
 
 
@@ -1448,7 +1491,8 @@ function garantirMapa() {
   var noMapa = achaEmImg(img, "lupa");
   var mapa = noMapa ? null : achaEmImg(img, "mapa", [0, 650, 300, 250]);
   img.recycle();
-  if (mapa) { log("Estava na cidade, indo para o mapa"); toca(real(mapa)); espera(3000, 4000); }
+  if (mapa) { log("Estava na cidade, indo para o mapa"); toca(real(mapa)); espera(3000, 4000); return; }
+  if (!noMapa && !sairDasTelas() && !acha("mapa")) telaDesconhecida("não achei a lupa nem o mapa (não sei sair desta tela)");
 }
 
 // Berrante cinza (normal) ou azul (destacado)
@@ -2045,7 +2089,7 @@ function coletarProntas() {
     toca(real(p));
     espera(2000, 2800);
     if (!esperaAchar("missoes", 4)) {
-      registrarErro("Exploração: depois de coletar apareceu uma tela que eu não conheço");
+      telaDesconhecida("Exploração: depois de coletar apareceu uma tela que eu não conheço");
       return n;
     }
     n++;
@@ -2245,11 +2289,13 @@ function bot() {
     device.keepScreenOn();
     var rodar = function (nome, fn) {
       var r;
+      TAREFA = nome; PASSOS = [];
       try { r = fn(); }
       catch (err) { if (!rodando || /ParadoException/.test(String(err))) throw err; r = "falhou: erro: " + err; }
       log(nome + ": " + r);
       if (r.indexOf("falhou") == 0) { falhas++; registrarErro(nome + ": " + r); }
       else falhas = 0;
+      TAREFA = "esperando a próxima tarefa";
       return r;
     };
     var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0;
@@ -2296,8 +2342,10 @@ function bot() {
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.ajudaAlianca && Date.now() >= proxAjuda) {
         proxAjuda = Date.now() + 10 * 60000;
+        TAREFA = "Ajuda da aliança"; PASSOS = [];
         var ra = ajudaAlianca();
         if (ra) log("Ajuda da aliança: " + ra);
+        TAREFA = "esperando a próxima tarefa";
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
