@@ -1597,7 +1597,22 @@ function treinar() {
         sairDasTelas(); garantirMapa();
         return "OK: treino iniciado";
       }
-      if (ru == "usou") { tb = esperaAchar("treinb", 5); foi = !!tb && !custoTreinoVermelho(); }
+      if (ru == "usou") {
+        // Os itens cobriram o que faltava: volta para a mesma tela de treinar e toca em TREINAR de novo
+        tb = esperaAchar("treinb", 8);
+        if (tb) {
+          log("Treino: itens usados, treinando o máximo");
+          toca(tb);
+          espera(2000, 3000);
+          if (!acha("treinb")) {
+            TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino();
+            sairDasTelas(); garantirMapa();
+            return "OK: treino iniciado (com itens de recurso)";
+          }
+          // ainda na tela: o jogo pediu mais recurso de novo; fecha o que abriu e segue como "sem recurso"
+          var xr = acha("cancel") || acha("xrec"); if (xr) { toca(xr); espera(1000, 1500); }
+        }
+      }
     }
     if (!foi) {
       TREINO_PRECISA = ok ? pede : null; salvarTreino();
