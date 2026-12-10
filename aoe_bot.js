@@ -1742,18 +1742,34 @@ function exploracao() {
 // ---------------- AJUDA DA ALIANÇA ----------------
 // Quadradinho azul com as mãozinhas em cima do ícone da Aliança = alguém pediu ajuda
 function ajudaAlianca() {
-  var img = tela(), p = achaEmImg(img, "pedido", [820, 680, 380, 180]);
-  img.recycle();
+  function achaPedido() {
+    var img = tela(), p = achaEmImg(img, "pedido", [820, 680, 380, 180]);
+    img.recycle();
+    return p;
+  }
+  var p = achaPedido();
   if (!p) return "";                         // ninguém pedindo: não toca em nada
   fecharLista();
+  espera(800, 1200);
+  p = achaPedido();                          // confere de novo depois de fechar a lista de comícios
+  if (!p) return "";
   toca(real([p[0], p[1] + 73]));             // ícone da Aliança logo abaixo do quadradinho
   espera(1800, 2500);
-  if (!esperaAchar("alianca", 5)) { garantirMapa(); return "falhou: a tela da Aliança não abriu"; }
-  var a = esperaAchar("ajudaal", 3);
-  if (!a) { voltarTela(); garantirMapa(); return "falhou: não achei o botão AJUDA"; }
-  toca(a);
-  espera(1500, 2200);
-  if (!esperaAchar("assist", 5)) { voltarTela(); garantirMapa(); return "falhou: a Assistência da aliança não abriu"; }
+  // Espera a Aliança (ou, se o jogo já abrir direto, a Assistência)
+  var tela1 = null;
+  for (var i = 0; i < 16 && !tela1; i++) {
+    if (acha("assist")) tela1 = "assist";
+    else if (acha("alianca")) tela1 = "alianca";
+    else sleep(500);
+  }
+  if (!tela1) { registrarErro("Ajuda da aliança: a tela da Aliança não abriu"); garantirMapa(); return "falhou: a tela da Aliança não abriu (print salvo)"; }
+  if (tela1 == "alianca") {
+    var a = esperaAchar("ajudaal", 3);
+    if (!a) { registrarErro("Ajuda da aliança: sem botão AJUDA"); voltarTela(); garantirMapa(); return "falhou: não achei o botão AJUDA"; }
+    toca(a);
+    espera(1500, 2200);
+    if (!esperaAchar("assist", 5)) { voltarTela(); garantirMapa(); return "falhou: a Assistência da aliança não abriu"; }
+  }
   var b = acha("ajtodos"), r = "ninguém para ajudar";
   if (b) { toca(b); espera(1500, 2200); r = "OK: ajudei todos"; }
   voltarTela();                              // Assistência → Aliança
