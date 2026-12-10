@@ -875,12 +875,15 @@ function temHeroiLivreNaTela() {
 function estadoCard(img, centro) {
   var ix = centro[0] + ICONE[0], iy = centro[1] + ICONE[1];
   if (achaEmImg(img, "tent", [ix - 30, iy - 30, 60, 60])) return "livre";
+  if (achaEmImg(img, "volta", [ix - 30, iy - 30, 60, 60])) return "livre";   // voltando para a cidade: pode ir de novo
   // Sem ícone nenhum (herói dentro do castelo) também é livre
   var cor = 0;
   for (var y = iy - 14; y <= iy + 14; y += 2)
     for (var x = ix - 14; x <= ix + 14; x += 2) {
       var c = px(img, x, y), r = colors.red(c), g = colors.green(c), b = colors.blue(c);
-      if (Math.max(r, g, b) - Math.min(r, g, b) > 70) cor++;
+      // Os ícones de ocupado são verdes (mãozinha, pezinhos) ou azuis (berrante). O dourado do card
+      // selecionado e a engrenagem cinza NÃO contam (a tropa selecionada estava saindo como ocupada).
+      if ((g > r + 40 && g > b + 30) || (b > r + 50 && b > g + 10)) cor++;
     }
   return cor < 12 ? "livre" : "ocupado";
 }
@@ -975,7 +978,13 @@ function enviarTropa(t, r, est) {
     for (var k in e) est[k] = e[k];
     est.lido = true;
   }
-  if (est[t] != "livre") { fecharTropas(); return "ocupada"; }
+  if (est[t] != "livre") {
+    // Essa tropa está ocupada, mas a tela já está aberta: usa outra tropa livre para este mesmo ponto
+    var outra = null;
+    for (var q = 2; q <= 5 && !outra; q++) if (est[q] == "livre") outra = q;
+    if (!outra) { fecharTropas(); return "ocupada"; }
+    t = outra;
+  }
 
   // Posição do card da tropa t
   var centro;
@@ -998,7 +1007,7 @@ function enviarTropa(t, r, est) {
   espera(2000, 3000);
   if (acha("mob")) { fecharTropas(); return "falhou: o MOBILIZAR não funcionou (tropa " + t + ")"; }
   est[t] = "ocupado";
-  return "ok";
+  return "ok:" + t;
 }
 
 function farm() {
@@ -1020,7 +1029,12 @@ function farm() {
     for (var k = 0; k < plano.length && !r; k++) { var c = plano[(ip + k) % plano.length]; if (!semPonto[c]) { r = c; ip = (ip + k + 1) % plano.length; } }
     if (!r) break;   // nenhum recurso com ponto bom agora
     var res = enviarTropa(t, r, est);
-    if (res == "ok") { enviadas.push(t + "→" + r); continue; }
+    if (res.indexOf("ok:") == 0) {
+      var tu = Number(res.substring(3));
+      enviadas.push(tu + "→" + r);
+      if (tu != t) i--;   // usou outra tropa: esta ainda pode ser conferida de novo (vai aparecer como ocupada e é pulada)
+      continue;
+    }
     if (res.indexOf("falhou") == 0) return res + (enviadas.length ? " (já tinha enviado: " + enviadas.join(", ") + ")" : "");
     if (/nenhum ponto/.test(res)) { semPonto[r] = true; avisos.push(res); i--; continue; }   // mesma tropa, outro recurso
     if (res != "ocupada") avisos.push("tropa " + t + ": " + res);
