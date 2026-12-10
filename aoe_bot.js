@@ -1432,8 +1432,8 @@ function construir() {
   // Se da última vez faltou recurso, só tenta quando a barra de cima mostrar o suficiente (sem tocar em nada)
   // Segurança: se faz mais de 6 h que está esperando (ex.: você aprimorou na mão), confere de novo
   if (CONST_PRECISA && constDesde && Date.now() - constDesde > 6 * 3600000) {
-    console.log("Construção: faz 6 h esperando, vou conferir de novo");
-    CONST_PRECISA = null; salvarConst();
+    console.log("Construção: faz 6 h esperando, vou conferir de novo (e os baús)");
+    CONST_PRECISA = null; itensJaTentados = false; salvarConst();
   }
   if (CONST_PRECISA) {
     var tem = lerRecursosTopo(), falta = [];
@@ -1513,7 +1513,15 @@ function construir() {
 // ---------------- TREINAMENTO AUTOMÁTICO ----------------
 var TREINO_PRECISA = store.get("treinoPrecisa", null);
 var treinoItensTentados = store.get("treinoItens", false);
-function salvarTreino() { store.put("treinoPrecisa", TREINO_PRECISA); store.put("treinoItens", treinoItensTentados); }
+var treinoDesde = store.get("treinoDesde", 0);   // desde quando está esperando recurso para treinar
+function salvarTreino() {
+  if (TREINO_PRECISA && !treinoDesde) treinoDesde = Date.now();
+  if (!TREINO_PRECISA) treinoDesde = 0;
+  store.put("treinoPrecisa", TREINO_PRECISA); store.put("treinoItens", treinoItensTentados); store.put("treinoDesde", treinoDesde);
+}
+if (!store.get("migTreino3", false)) {   // a falta guardada às 01:58 veio de um erro (não chegou a conferir os baús): limpa uma vez
+  TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino(); store.put("migTreino3", true);
+}
 if (!store.get("migTreino2", false)) {   // a versão anterior guardou uma falta de recurso errada: limpa uma vez
   TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino(); store.put("migTreino2", true);
 }
@@ -1552,6 +1560,11 @@ function ajustarQuantidade() {
 function treinar() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
+  // Faz 6 h esperando: pode ter juntado mais baús, então abre e tenta de novo (inclusive os itens)
+  if (TREINO_PRECISA && treinoDesde && Date.now() - treinoDesde > 6 * 3600000) {
+    console.log("Treino: faz 6 h esperando, vou conferir de novo (e os baús)");
+    TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino();
+  }
   if (TREINO_PRECISA && !CFG.treinarMenos) {   // com "treinar menos" ligado sempre tenta (treina o que der)
     var tem = lerRecursosTopo(), falta = [];
     RECS.forEach(function (k) { if (TREINO_PRECISA[k] && tem[k] !== null && tem[k] < TREINO_PRECISA[k]) falta.push(k); });
@@ -1732,7 +1745,10 @@ function exploracao() {
   // Mesmo sem energia abre: coletar recompensas não gasta energia
   var feitas = 0, falta = false, coletas = 0;
   for (var k = 0; k < 12; k++) {
-    if (!abrirExploracao()) { voltarTela(); garantirMapa(); return "falhou: não abriu Missões → Exploração" + (feitas ? " (fiz " + feitas + ")" : ""); }
+    if (!abrirExploracao()) {   // pode ser o mapa ainda carregando: volta para o mapa e tenta mais uma vez
+      sairDasTelas(); garantirMapa(); espera(2000, 3000);
+    }
+    if (!acha("missoes") && !abrirExploracao()) { sairDasTelas(); garantirMapa(); return "falhou: não abriu Missões → Exploração" + (feitas ? " (fiz " + feitas + ")" : ""); }
     coletas += coletarProntas();
     if (!acha("missoes")) { garantirMapa(); return "falhou: tela desconhecida depois de coletar (print salvo)"; }
     var im = tela(), R = [392, 150, 1048, 650];
