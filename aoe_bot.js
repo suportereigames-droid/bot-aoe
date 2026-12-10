@@ -1136,7 +1136,7 @@ function comicios() {
     var imv = tela(), minha = listaAberta(imv) && minhaNaLista(imv);
     imv.recycle();
     if (minha) {
-      tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
+      tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 120000);
       return "a tropa 1 já está num comício (bonequinho verde), só vigiando";
     }
   }
@@ -1145,7 +1145,7 @@ function comicios() {
   // Se algum comício já tem o bonequinho verde, a tropa 1 já está lá
   if (r.minha) {
    
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 120000);
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
   // Vários: rola a lista inteira para ver TODOS (não só os que cabem na tela), confere um por um
@@ -1153,7 +1153,7 @@ function comicios() {
   var todos = todasAsLinhas();
   console.log("Comícios na lista (todos): " + todos.length);
   if (todasAsLinhas.minha) {   // rolando a lista apareceu o bonequinho verde numa linha que estava escondida
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 120000);
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
   if (!todos.length) return "nenhum comício de ataque esperando (com 20 s ou mais)";
@@ -1321,7 +1321,7 @@ function vigiarComicio(rodar) {
   var jaNoComicio = achaEmImg(im3, "hornp", [1200, 90, 240, 620]) || (listaAberta(im3) && minhaNaLista(im3));
   im3.recycle();
   if (jaNoComicio) {
-    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 30000);
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 120000);
     return;
   }
   // Se a tropa 1 já está num comício e o berrante não mudou (mesmo número), não abre a lista de novo
