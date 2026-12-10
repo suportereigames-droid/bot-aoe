@@ -568,6 +568,7 @@ function registrarErro(msg) {
       img.recycle();
     } catch (e) { foto = "(sem print: " + e + ")"; }
     files.append(PASTA + "erros.txt", ts + " | " + msg + " | " + foto + "\n");
+    console.log("Print do erro: " + foto);   // aparece no Registro, para saber o nome do arquivo
     // guarda só os 50 prints mais recentes
     var lista = files.listDir(PASTA, function (n) { return n.indexOf("erro_") == 0; });
     lista.sort();
@@ -2088,7 +2089,15 @@ function exploracao() {
       }
       espera(1000, 1800);
       var aj = esperaAchar("ajudar", 6);
-      if (!aj) { garantirMapa(); return "falhou: não apareceu o botão AJUDAR" + (feitas ? " (fiz " + feitas + ")" : ""); }
+      if (!aj && acha("missoes")) {
+        // Ainda na tela de Missões: ou abriu um painel com IR, ou o toque não pegou
+        var irm = acha("irbal");
+        if (irm) { log("Exploração: mãozinha com botão IR"); toca(irm); }
+        else { log("Exploração: a mãozinha não respondeu, tocando de novo"); toca(real(mao)); }
+        espera(2000, 3000);
+        aj = esperaAchar("ajudar", 8);
+      }
+      if (!aj) { sairDasTelas(); garantirMapa(); return "falhou: não apareceu o botão AJUDAR" + (feitas ? " (fiz " + feitas + ")" : ""); }
       toca(aj);
       espera(2000, 3000);
     } else {
