@@ -70,7 +70,7 @@ function totalFarm() { var t = 0; RECURSOS.forEach(function (r) { t += CFG[r]; }
 // ---------------- POP-UP DE CONFIGURAÇÕES ----------------
 var painel = floaty.rawWindow(
   <frame>
-    <card w="420" cardCornerRadius="14dp" cardBackgroundColor="#F7FFFFFF" cardElevation="10dp">
+    <card id="cartao" w="420" cardCornerRadius="14dp" cardBackgroundColor="#F7FFFFFF" cardElevation="10dp">
       <scroll>
       <vertical padding="14 10">
         <text text="Bot AoE Mobile" textSize="18sp" textStyle="bold" textColor="#222222"/>
@@ -260,14 +260,16 @@ function exibir(w) { w.setSize(-2, -2); w.setTouchable(true); }
 function mostrarPainel() {
   ui.run(function () {
     esconder(bolha);
+    painel.cartao.setVisibility(4);   // invisível até ir para o meio (não aparece no canto)
     exibir(painel);
   });
-  // centraliza depois que o pop-up terminar de se desenhar
+  // centraliza depois que o pop-up terminar de se desenhar, e só então mostra
   setTimeout(function () {
     ui.run(function () {
       var t = telaAtual();
       painel.setPosition(Math.max(0, Math.round((t.w - painel.getWidth()) / 2)), Math.max(0, Math.round((t.h - painel.getHeight()) / 2)));
     });
+    setTimeout(function () { ui.run(function () { painel.cartao.setVisibility(0); }); }, 60);
   }, 200);
 }
 // A bolinha fica na borda esquerda, no meio da altura: longe da lupa, do mapa e do perfil.
@@ -356,7 +358,7 @@ var janelaHerois = null;
 function escolherHeroi(tq) {
   try { if (janelaHerois) janelaHerois.close(); } catch (e) {}
   var nomes = Object.keys(HEROIS).sort();
-  var xml = '<frame><card w="300" cardCornerRadius="14dp" cardBackgroundColor="#FAFFFFFF" cardElevation="14dp">' +
+  var xml = '<frame><card id="hxCard" visibility="invisible" w="300" cardCornerRadius="14dp" cardBackgroundColor="#FAFFFFFF" cardElevation="14dp">' +
     '<vertical padding="12 10"><text text="Herói da tropa ' + tq + '" textSize="16sp" textStyle="bold" textColor="#222222"/>' +
     '<text text="Toque no herói. Se ele estiver em outra tropa, sai de lá." textSize="11sp" textColor="#888888"/>' +
     '<scroll><vertical>';
@@ -383,6 +385,7 @@ function escolherHeroi(tq) {
       var t = telaAtual();
       w.setPosition(Math.max(0, Math.round((t.w - w.getWidth()) / 2)), Math.max(0, Math.round((t.h - w.getHeight()) / 2)));
     });
+    setTimeout(function () { ui.run(function () { w.hxCard.setVisibility(0); }); }, 60);
   }, 150);
 }
 
