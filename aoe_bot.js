@@ -1398,9 +1398,10 @@ function usarItensDeRecurso() {
   espera(1500, 2200);
   var cancel = esperaAchar("cancel", 5);
   if (!cancel) {
-    // Sem a janela de confirmação: provavelmente não tem itens. Fecha a tela de Recursos.
+    // Sem a janela de confirmação: no treino o Uso rápido já usa os itens direto (ou não tinha itens).
+    // Fecha a tela de Recursos; quem chamou confere se o custo ficou branco.
     var x1 = acha("xrec"); if (x1) { toca(x1); espera(1000, 1500); }
-    return "nao_basta";
+    return "sem_confirmacao";
   }
   var img = tela();
   var req = valoresDoTexto(lerTexto(img, [680, 318, 385, 40], 3));
@@ -1483,6 +1484,7 @@ function construir() {
       itensJaTentados = true; salvarConst();
       var ru = usarItensDeRecurso();
       log("Itens de recurso: " + ru);
+      if (ru == "sem_confirmacao") { aprb = esperaAchar("aprb", 5); if (aprb && recursosVermelhos()) aprb = null; }
       if (ru == "usou") {
         aprb = esperaAchar("aprb", 5);
         if (!aprb) { CONST_PRECISA = ok ? pede : null; salvarConst(); voltarTela(); garantirMapa(); return "aguardando recursos (usei itens e ainda faltou)"; }
@@ -1597,9 +1599,10 @@ function treinar() {
         sairDasTelas(); garantirMapa();
         return "OK: treino iniciado";
       }
-      if (ru == "usou") {
+      if (ru == "usou" || ru == "sem_confirmacao") {
         // Os itens cobriram o que faltava: volta para a mesma tela de treinar e toca em TREINAR de novo
         tb = esperaAchar("treinb", 8);
+        if (tb && ru == "sem_confirmacao" && custoTreinoVermelho()) tb = null;   // continua faltando: não adianta
         if (tb) {
           log("Treino: itens usados, treinando o máximo");
           toca(tb);
