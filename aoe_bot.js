@@ -2161,10 +2161,12 @@ function exploracao() {
 // Quadradinho azul com as mãozinhas em cima do ícone da Aliança = alguém pediu ajuda
 // Volta (setinha de cima) até chegar na tela principal, onde fica a lupa. No máximo 4 vezes.
 function sairDasTelas() {
-  for (var i = 0; i < 4; i++) {
+  for (var i = 0; i < 5; i++) {
     if (acha("lupa")) return true;
     var pu = acha("pular");                  // presa numa conversa da exploração
     if (pu) { toca(pu); espera(1500, 2000); continue; }
+    var xx = acha("xdesp");                  // janela com X no canto (ex.: Tarefa de despacho)
+    if (xx) { toca(xx); espera(1200, 1700); continue; }
     var b = esperaAchar("back", 2);
     if (!b) return false;
     toca(b);
