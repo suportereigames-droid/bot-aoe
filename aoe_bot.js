@@ -1009,15 +1009,24 @@ function farm() {
   if (!temHeroiLivreNaTela()) return "tropas de farm já coletando ou ocupadas (tela principal)";
   fecharLista();   // a lista de comícios fica aberta para vigiar; fecha antes de farmar
 
-  var est = { lido: false }, enviadas = [];
+  // Cada tropa livre pega o próximo recurso da lista (a ordem da coluna muda, então não prende tropa a recurso).
+  // Se um recurso não tiver ponto bom por perto, tenta o próximo com a mesma tropa.
+  var plano = tropas.map(function (k) { return d[k]; });
+  var est = { lido: false }, enviadas = [], avisos = [], semPonto = {}, ip = 0;
   for (var i = 0; i < tropas.length; i++) {
-    var t = Number(tropas[i]), r = d[t];
+    var t = Number(tropas[i]);
     if (est.lido && est[t] != "livre") continue;
+    var r = null;
+    for (var k = 0; k < plano.length && !r; k++) { var c = plano[(ip + k) % plano.length]; if (!semPonto[c]) { r = c; ip = (ip + k + 1) % plano.length; } }
+    if (!r) break;   // nenhum recurso com ponto bom agora
     var res = enviarTropa(t, r, est);
-    if (res == "ok") enviadas.push(t + "→" + r);
-    else if (res.indexOf("falhou") == 0) return res + (enviadas.length ? " (já tinha enviado: " + enviadas.join(", ") + ")" : "");
+    if (res == "ok") { enviadas.push(t + "→" + r); continue; }
+    if (res.indexOf("falhou") == 0) return res + (enviadas.length ? " (já tinha enviado: " + enviadas.join(", ") + ")" : "");
+    if (/nenhum ponto/.test(res)) { semPonto[r] = true; avisos.push(res); i--; continue; }   // mesma tropa, outro recurso
+    if (res != "ocupada") avisos.push("tropa " + t + ": " + res);
   }
-  return enviadas.length ? "OK: enviei " + enviadas.join(", ") : "nenhuma tropa de farm livre";
+  var txt = enviadas.length ? "OK: enviei " + enviadas.join(", ") : "nenhuma tropa de farm enviada";
+  return txt + (avisos.length ? " (" + avisos.join("; ") + ")" : "");
 }
 
 // ---------------- COMÍCIOS (agrupamentos da aliança) ----------------
