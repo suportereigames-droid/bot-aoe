@@ -649,9 +649,9 @@ function energiaDe(img) {
   // Arco verde em volta da foto do perfil: centro (64, 47), raio ~44.
   // Começa embaixo à esquerda (ângulo 143°, ao lado do frasco) e vai até embaixo à direita (40°).
   // Conta só o verde CONTÍNUO a partir do começo: assim um selo verde do mapa perto do perfil não engana.
-  // O começo do arco (0%) fica escondido atrás do frasco, em ~152°; a parte visível começa em ~143°.
+  // O começo do arco (0%) fica escondido atrás do frasco, em ~151°; a parte visível começa em ~143°.
   // Calibrado com o perfil do jogo: 8/100 de energia = verde só até ~140°.
-  var CX = 64, CY = 47, A0 = 143, ORIGEM = 152, A1 = 40, RS = [41, 43, 45, 47];
+  var CX = 64, CY = 47, A0 = 143, ORIGEM = 151.4, A1 = 40, RS = [41, 43, 45, 47];
   function temVerde(a) {
     var r = a * Math.PI / 180;
     for (var i = 0; i < RS.length; i++)
@@ -2010,10 +2010,12 @@ function bot() {
         rodar("Tribos", cacadaTribos);
         proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
       }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.farmar && Date.now() >= proxFarm) {
         rodar("Farm", farm);
         proxFarm = Date.now() + Math.max(3, CFG.intervaloFarm + random(-2, 2)) * 60000;
       }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.construir && Date.now() >= proxConst) {
         var rc = rodar("Construção", construir);
         if (/^OK|primeiro a construção/.test(rc) || /soldado/.test(rc)) proxTreino = 0;   // ícone pode ter virado soldado: confere o treino já
@@ -2025,6 +2027,7 @@ function bot() {
       }
       // Ficou missão sem fazer por falta de energia: a cada 5 min só OLHA a energia (sem tocar em nada).
       // Quando der para mais uma missão (5 + a margem de 5), volta lá e faz.
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.explorar && explPendente && Date.now() < proxExpl && Date.now() >= proxEnergiaExpl) {
         proxEnergiaExpl = Date.now() + 5 * 60000;
         if (acha("lupa")) {
@@ -2032,17 +2035,20 @@ function bot() {
           if (en >= RESERVA_EXPL + 5) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
         }
       }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.explorar && Date.now() >= proxExpl) {
         var rx = rodar("Exploração", exploracao) || "";
         // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
         if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
         else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
       }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.ajudaAlianca && Date.now() >= proxAjuda) {
         proxAjuda = Date.now() + 5 * 60000;
         var ra = ajudaAlianca();
         if (ra) log("Ajuda da aliança: " + ra);
       }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
         var rt = rodar("Treino", treinar) || "";
         if (/martelo/.test(rt)) proxConst = 0;   // ícone do martelo: a construção vem primeiro
