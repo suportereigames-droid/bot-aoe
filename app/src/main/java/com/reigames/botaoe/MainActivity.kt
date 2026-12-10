@@ -146,7 +146,7 @@ class MainActivity : Activity() {
                 if (txt.length < 100) throw Exception("arquivo muito pequeno")
                 Updater.arqBot(this).writeText(txt)
                 Updater.arqVer(this).writeText("importado " + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()))
-                msg("Script importado. Pare e inicie o bot para usar.")
+                Thread { msg("Script importado." + (BotService.instance?.reiniciarDepoisDeAtualizar() ?: "")) }.start()
             } catch (e: Exception) { msg("Não consegui importar: ${e.message}") }
         }
     }

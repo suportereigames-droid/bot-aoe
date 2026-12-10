@@ -65,7 +65,9 @@ Object.defineProperty(auto, "service", { get: function () { return __n.accOn(); 
 var app = {
   startActivity: function (o) { __n.startActivity(__s(o.action), __s(o.data)); },
   openAppSetting: function (p) { __n.openAppSetting(__s(p)); },
-  launch: function (p) { __n.launch(__s(p)); }
+  launch: function (p) { __n.launch(__s(p)); },
+  marcarRodando: function (b) { __n.marcarRodando(!!b); },
+  autoIniciar: function () { return !!__n.autoIniciar(); }
 };
 
 var storages = {

@@ -15,7 +15,7 @@ import java.net.URL
  */
 object Updater {
     const val REPO = "suportereigames-droid/bot-aoe"
-    private const val RAW = "https://api.github.com/repos/$REPO/contents/"
+    private const val RAW = "https://raw.githubusercontent.com/$REPO/main/"
 
     fun arqBot(c: Context) = File(c.filesDir, "aoe_bot.js")
     fun arqVer(c: Context) = File(c.filesDir, "versao.txt")
@@ -32,7 +32,6 @@ object Updater {
         val con = URL(url).openConnection() as HttpURLConnection
         con.setRequestProperty("Cache-Control", "no-cache")
         con.setRequestProperty("User-Agent", "BotAoE")
-        if (url.contains("/contents/")) con.setRequestProperty("Accept", "application/vnd.github.raw")
         con.connectTimeout = 15000; con.readTimeout = 30000
         if (con.responseCode != 200) throw Exception("erro ${con.responseCode}")
         return con.inputStream.bufferedReader().readText()
@@ -46,7 +45,7 @@ object Updater {
         if (codigo.length < 1000 || !codigo.contains("Bot AoE")) throw Exception("o arquivo baixado parece inválido")
         arqBot(c).writeText(codigo)
         arqVer(c).writeText(remota)
-        return "Bot atualizado para a versão $remota. Pare e inicie o bot de novo."
+        return "Bot atualizado para a versão $remota." + (BotService.instance?.reiniciarDepoisDeAtualizar() ?: "")
     }
 
     /** Procura APK novo. Se tiver, baixa e abre o instalador. */

@@ -59,6 +59,8 @@ class Native(private val rt: Runtime) {
     fun tap(x: Double, y: Double) { acc().tap(x.toFloat(), y.toFloat()) }
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
+    fun marcarRodando(b: Boolean) { BotService.loopRodando = b }
+    fun autoIniciar(): Boolean { val a = BotService.autoIniciar; BotService.autoIniciar = false; return a }
     fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
     private fun dm() = android.util.DisplayMetrics().also {
         @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)

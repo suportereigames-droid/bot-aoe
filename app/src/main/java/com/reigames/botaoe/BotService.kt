@@ -24,6 +24,8 @@ import org.opencv.imgproc.Imgproc
 class BotService : Service() {
     companion object {
         @Volatile var instance: BotService? = null
+        @Volatile var loopRodando = false   // o script avisa quando o bot está rodando (bolinha verde)
+        @Volatile var autoIniciar = false   // depois de atualizar: o script novo já liga o bot sozinho
         const val CANAL = "bot"
     }
 
@@ -83,6 +85,18 @@ class BotService : Service() {
     }
 
     fun pararBot() { runtime?.stop(); runtime = null }
+
+    /** Depois de atualizar o script: para o antigo e abre o novo. Se o bot estava rodando, o novo já liga sozinho. */
+    fun reiniciarDepoisDeAtualizar(): String {
+        if (runtime?.ativo != true) return ""
+        val estava = loopRodando
+        pararBot()
+        try { Thread.sleep(1500) } catch (_: Exception) {}
+        autoIniciar = estava
+        loopRodando = false
+        Handler(Looper.getMainLooper()).post { iniciarBot() }
+        return if (estava) " Reiniciei o bot e ele já voltou a rodar." else " Reiniciei o bot com a versão nova."
+    }
 
     private fun metricas(): DisplayMetrics {
         val dm = DisplayMetrics()
