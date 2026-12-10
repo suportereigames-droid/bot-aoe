@@ -478,8 +478,9 @@ ui.run(function () {
     exit();
     return true;
   };
-  bolha.b.longClick(encerrar);
-  bolha.bR.longClick(encerrar);
+  // Segurar a bolinha só abre o pop-up (antes encerrava o bot inteiro sem querer)
+  bolha.b.longClick(function () { mostrarPainel(); return true; });
+  bolha.bR.longClick(function () { mostrarPainel(); return true; });
   painel.iniciar.click(function () {
     if (rodando) {
       rodando = false;
