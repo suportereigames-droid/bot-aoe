@@ -1037,7 +1037,7 @@ function lerAlvo() {
   var est = !!achaEmImg(img, "estand", [1000, 60, 320, 120]);
   if (!est) {
     var txt = lerTexto(img, [1040, 75, 250, 70], 2);
-    if (/standar/i.test(txt)) est = true;
+    if (/standar|ndarte|preto/i.test(txt)) est = true;
   }
   // Distância de quem chamou (ex.: "33 km", embaixo do nome)
   var km = null, tk = lerTexto(img, [765, 165, 125, 45], 3);
@@ -1076,6 +1076,14 @@ function abrirLinha(l) {
   return !!esperaAchar("part", 4);
 }
 
+// Comícios que já foram conferidos e não servem (longe ou nível baixo): não abre de novo.
+// Cada um é lembrado pelo horário em que acaba; some da memória quando esse horário passa.
+var COM_RECUSADOS = [];
+function recusado(prazo) {
+  COM_RECUSADOS = COM_RECUSADOS.filter(function (c) { return c.prazo > Date.now() - 10000; });
+  for (var i = 0; i < COM_RECUSADOS.length; i++) if (Math.abs(COM_RECUSADOS[i].prazo - prazo) < 6000) return COM_RECUSADOS[i];
+  return null;
+}
 function comicios() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
@@ -1112,8 +1120,10 @@ function comicios() {
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
   if (!todos.length) return "nenhum comício de ataque esperando (com 20 s ou mais)";
-  var conferidos = [];
+  var conferidos = [], longe = [];
   for (var i = 0; i < todos.length && i < 6; i++) {
+    var jaVi = recusado(todos[i].prazo);
+    if (jaVi) { if (jaVi.longe) longe.push(jaVi.motivo); continue; }   // já conferido: não abre de novo
     var lin = acharLinhaPorPrazo(todos[i].prazo);
     if (!lin) { console.log("Comício " + (i + 1) + ": sumiu da lista"); continue; }
     if (lin.seg !== null && lin.seg < 25) continue;   // não dá mais tempo
@@ -1124,12 +1134,24 @@ function comicios() {
     }
     var al = lerAlvo();
     voltarDetalhes();
-    if (al.km !== null && al.km > CFG.distMax) { console.log("Comício " + (i + 1) + ": longe (" + al.km + " km)"); continue; }
+    if (al.km !== null && al.km > CFG.distMax) {
+      console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel) + " a " + al.km + " km (acima do limite)");
+      var mot = (al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel) + " a " + al.km + " km";
+      longe.push(mot);
+      COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: mot, longe: true });
+      log("Erro: comício " + mot + ", acima do limite de " + CFG.distMax + " km configurado (não vou entrar nem abrir de novo)");
+      registrarErro("Comício " + mot + " acima do limite de " + CFG.distMax + " km");
+      continue;
+    }
     console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "ESTANDARTE PRETO " : "") + "Nv." + al.nivel +
       (al.km !== null ? ", " + al.km + " km" : "") + (lin.seg !== null ? ", " + lin.seg + "s" : ""));
     if (al.estandarte || al.nivel >= CFG.comNivelMin) conferidos.push({ prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel });
+    else COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "Nv." + al.nivel, longe: false });
   }
-  if (!conferidos.length) return "nenhum comício com nível " + CFG.comNivelMin + "+ ou Estandarte Preto";
+  if (!conferidos.length) {
+    if (longe.length) return "tem comício, mas acima do limite de " + CFG.distMax + " km (" + longe.join(", ") + ")";
+    return "nenhum comício com nível " + CFG.comNivelMin + "+ ou Estandarte Preto";
+  }
   // Estandarte Preto ganha; empate = o que acaba primeiro (a lista já está em ordem de tempo)
   var escolha = conferidos.filter(function (c) { return c.est; })[0] || conferidos[0];
   var alvo = acharLinhaPorPrazo(escolha.prazo);
