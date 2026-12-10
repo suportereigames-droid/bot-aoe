@@ -1512,6 +1512,9 @@ function construir() {
 var TREINO_PRECISA = store.get("treinoPrecisa", null);
 var treinoItensTentados = store.get("treinoItens", false);
 function salvarTreino() { store.put("treinoPrecisa", TREINO_PRECISA); store.put("treinoItens", treinoItensTentados); }
+if (!store.get("migTreino2", false)) {   // a versão anterior guardou uma falta de recurso errada: limpa uma vez
+  TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino(); store.put("migTreino2", true);
+}
 function custoTreinoVermelho() {
   var img = tela(), n = 0;
   for (var y = 365; y < 440; y += 2)
@@ -1521,7 +1524,7 @@ function custoTreinoVermelho() {
     }
   img.recycle();
   console.log("Treino: pontos vermelhos no custo = " + n);
-  return n > 60;   // testado: com recursos 0; faltando ~240
+  return n > 100;   // testado: com recursos 0 a 68 (falso alarme); faltando 146 a 240
 }
 function lerCustoTreino() {
   var img = tela(), pos = { carne: [1163, 393], madeira: [1316, 393], ouro: [1163, 429], pedra: [1316, 429] }, r = {};
@@ -1588,6 +1591,12 @@ function treinar() {
       toca(tb); espera(1500, 2200);            // abre a tela de Recursos
       var ru = usarItensDeRecurso();
       log("Itens de recurso (treino): " + ru);
+      // Sem OBTER MAIS e a tela de treinar sumiu = tinha recurso e o TREINAR já começou o treino
+      if (/OBTER MAIS/.test(ru) && !acha("treinb")) {
+        TREINO_PRECISA = null; treinoItensTentados = false; salvarTreino();
+        sairDasTelas(); garantirMapa();
+        return "OK: treino iniciado";
+      }
       if (ru == "usou") { tb = esperaAchar("treinb", 5); foi = !!tb && !custoTreinoVermelho(); }
     }
     if (!foi) {
