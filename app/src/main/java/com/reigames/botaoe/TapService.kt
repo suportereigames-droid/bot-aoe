@@ -18,6 +18,8 @@ class TapService : AccessibilityService() {
     override fun onUnbind(intent: android.content.Intent?): Boolean { instance = null; return super.onUnbind(intent) }
     override fun onDestroy() { instance = null; super.onDestroy() }
     override fun onInterrupt() {}
+    // App que está de verdade na frente (a janela ativa). Os pop-ups do bot não pegam foco, então não contam.
+    fun pacoteAtivo(): String = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null } ?: lastPackage
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.let { lastPackage = it.toString() }
     }

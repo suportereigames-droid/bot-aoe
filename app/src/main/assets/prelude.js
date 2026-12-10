@@ -56,7 +56,8 @@ var device = {
   width: __n.devW(), height: __n.devH(),
   keepScreenOn: function () { __n.keepOn(true); },
   cancelKeepingAwake: function () { __n.keepOn(false); },
-  vibrate: function (ms) { __n.vibrate(ms || 300); }
+  vibrate: function (ms) { __n.vibrate(ms || 300); },
+  mudo: function () { __n.mudo(); }
 };
 var auto = {};
 Object.defineProperty(auto, "service", { get: function () { return __n.accOn(); } });
@@ -103,6 +104,8 @@ var floaty = {
       setSize: function (a, b) { w.setSize(a, b); },
       setTouchable: function (t) { w.setTouchable(!!t); },
       getWidth: function () { return w.getWidth(); },
+      getX: function () { return w.getX(); },
+      getY: function () { return w.getY(); },
       getHeight: function () { return w.getHeight(); },
       close: function () { w.close(); }
     };

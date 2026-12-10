@@ -3,6 +3,7 @@ package com.reigames.botaoe
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.*
 import android.provider.Settings
@@ -58,7 +59,7 @@ class Native(private val rt: Runtime) {
     fun tap(x: Double, y: Double) { acc().tap(x.toFloat(), y.toFloat()) }
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
-    fun pkg(): String = TapService.lastPackage
+    fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
     private fun dm() = android.util.DisplayMetrics().also {
         @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)
     }
@@ -131,6 +132,8 @@ class Native(private val rt: Runtime) {
         val bgr = Mat(); Imgproc.cvtColor(img.mat, bgr, Imgproc.COLOR_RGBA2BGR)
         Imgcodecs.imwrite(f.absolutePath, bgr, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, quality.toInt()))
         bgr.release()
+        // Avisa a galeria do Android: sem isso o print não aparece para escolher em outros apps
+        try { MediaScannerConnection.scanFile(c, arrayOf(f.absolutePath), arrayOf("image/jpeg"), null) } catch (_: Exception) {}
     }
 
     // ---------- OCR (ML Kit, no aparelho) ----------
@@ -155,6 +158,14 @@ class Native(private val rt: Runtime) {
         val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (data.isNotEmpty()) i.data = Uri.parse(data)
         try { c.startActivity(i) } catch (e: Exception) { Log.i("Não abriu $action: $e") }
+    }
+    // Zera o volume de mídia (som do jogo) antes de abrir o jogo sozinho
+    // Zera o volume de mídia (é por ele que o jogo toca) e põe o tablet no vibrar (silencioso para toques e notificações).
+    // O "silencioso" do Android sozinho não cala o jogo, por isso zera a mídia também.
+    fun mudo() {
+        val am = c.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
+        try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0) } catch (e: Exception) { Log.i("Não zerei o volume: $e") }
+        try { am.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE } catch (e: Exception) { Log.i("Não pus no vibrar: $e") }
     }
     fun openAppSetting(p: String) = startActivity(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$p")
     fun launch(p: String) { c.packageManager.getLaunchIntentForPackage(p)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }

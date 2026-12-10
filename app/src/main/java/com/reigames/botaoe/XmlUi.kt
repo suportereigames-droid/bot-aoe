@@ -22,6 +22,7 @@ import java.util.concurrent.CountDownLatch
 object XmlUi {
 
     /** ScrollView que nunca passa de 85% da altura da tela (para o pop-up caber). */
+    private val R_ARRASTAR = 0x7f0a7777
     class MaxScroll(c: Context) : ScrollView(c) {
         override fun onMeasure(w: Int, h: Int) {
             val max = (resources.displayMetrics.heightPixels * 0.85).toInt()
@@ -112,6 +113,27 @@ object XmlUi {
             else lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
             atualizar()
         }
+        fun getX(): Int = ui { lp.x }
+        fun getY(): Int = ui { lp.y }
+        // Arrastar a janela pelo view (ex.: a bolinha). Toque curto continua sendo clique.
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
+        fun habilitarArrasto(v: View) {
+            var sx = 0f; var sy = 0f; var lx = 0; var ly = 0; var moveu = false
+            val limite = dp(v.context, 8f)
+            v.setOnTouchListener { _, e ->
+                when (e.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> { sx = e.rawX; sy = e.rawY; lx = lp.x; ly = lp.y; moveu = false; false }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = e.rawX - sx; val dy = e.rawY - sy
+                        if (!moveu && (Math.abs(dx) > limite || Math.abs(dy) > limite)) { moveu = true; v.isPressed = false; v.cancelLongPress() }
+                        if (moveu) { lp.x = (lx + dx).toInt().coerceAtLeast(0); lp.y = (ly + dy).toInt().coerceAtLeast(0); atualizar() }
+                        moveu
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> { if (moveu) { v.isPressed = false; true } else false }
+                    else -> false
+                }
+            }
+        }
         fun getWidth(): Int = ui { raiz.width }
         fun getHeight(): Int = ui { raiz.height }
         fun close() = ui { if (aberta) { aberta = false; try { wm.removeView(raiz) } catch (_: Exception) {} } }
@@ -131,6 +153,7 @@ object XmlUi {
         val ids = LinkedHashMap<String, View>()
         val raiz = montar(c, parse(xml), ids)
         val j = Janela(c, raiz, ids, rt)
+        ids.values.forEach { if (it.getTag(R_ARRASTAR) == true) j.habilitarArrasto(it) }
         j.wm.addView(raiz, j.lp)
         return j
     }
@@ -150,6 +173,7 @@ object XmlUi {
             else -> FrameLayout(c)
         }
         a["id"]?.let { ids[it] = v }
+        if (a["arrastar"] == "true") v.setTag(R_ARRASTAR, true)
         if (v is TextView) {
             a["text"]?.let { v.text = it }
             a["textSize"]?.let { v.setTextSize(TypedValue.COMPLEX_UNIT_SP, num(it)) }
