@@ -973,7 +973,7 @@ function linhasEsperando() {
       }
     // Espadas douradas no meio da linha = ataque a tribo/estandarte. Mãozinha azul = reforço a jogador (ignora).
     var ataque = !!achaEmImg(img, "sword", [Math.round(p[0]) + 27, Math.round(p[1]) - 52, 50, 50]);
-    lista.push({ p: p, seg: seg, minha: verdes >= 8, ataque: ataque });   // (no seu print deu 19 com a tropa lá e 0 sem)
+    lista.push({ p: p, seg: seg, minha: verdes >= 8, ataque: ataque, prazo: seg === null ? null : Date.now() + seg * 1000 });   // (no seu print deu 19 com a tropa lá e 0 sem)
     y0 = Math.round(p[1]) + 25;
     if (y0 > 860) break;
   }
@@ -1107,51 +1107,88 @@ function comicios() {
     tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + CFG.tempoCom * 60000);
     return "a tropa 1 já está num comício (bonequinho verde)";
   }
-  if (!r.ok.length) { return "nenhum comício de ataque esperando (com 20 s ou mais)"; }
-
-  // Só um: abre, confere e entra se servir
-  if (r.ok.length == 1) {
-    if (!abrirLinha(r.ok[0])) {
-      // Sem o botão PARTICIPAR = provavelmente já estamos nesse comício
+  // Vários: rola a lista inteira para ver TODOS (não só os que cabem na tela), confere um por um
+  // e escolhe: Estandarte Preto primeiro; senão o de menor tempo com o nível mínimo.
+  var todos = todasAsLinhas();
+  console.log("Comícios na lista (todos): " + todos.length);
+  if (todasAsLinhas.minha) {   // rolando a lista apareceu o bonequinho verde numa linha que estava escondida
+    tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + CFG.tempoCom * 60000);
+    return "a tropa 1 já está num comício (bonequinho verde)";
+  }
+  if (!todos.length) return "nenhum comício de ataque esperando (com 20 s ou mais)";
+  var conferidos = [];
+  for (var i = 0; i < todos.length && i < 6; i++) {
+    var lin = acharLinhaPorPrazo(todos[i].prazo);
+    if (!lin) { console.log("Comício " + (i + 1) + ": sumiu da lista"); continue; }
+    if (lin.seg !== null && lin.seg < 25) continue;   // não dá mais tempo
+    if (!abrirLinha(lin)) {
       voltarDetalhes();
-      tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 60000);
-      return "não apareceu PARTICIPAR (a tropa 1 já deve estar nesse comício)";
+      if (todos.length == 1) { tropa1LivreEm = Math.max(tropa1LivreEm, Date.now() + 60000); return "não apareceu PARTICIPAR (a tropa 1 já deve estar nesse comício)"; }
+      continue;
     }
-    var a = lerAlvo();
-    if (a.km !== null && a.km > CFG.distMax) { voltarDetalhes(); return "o comício está a " + a.km + " km (máximo " + CFG.distMax + ")"; }
-    if (a.estandarte) return entrarNoAberto("Estandarte Preto");
-    if (a.nivel >= CFG.comNivelMin) return entrarNoAberto("Nv." + a.nivel);
-    voltarDetalhes();
-    return "o único comício é Nv." + a.nivel + " (mínimo " + CFG.comNivelMin + ")";
-  }
-
-  // Vários: confere um por um, do que acaba primeiro para o último.
-  // Estandarte Preto tem prioridade; senão, o primeiro (menor tempo) com o nível mínimo.
-  var candidatos = [];
-  for (var i = 0; i < r.ok.length && i < 4; i++) {
-    if (i > 0) {
-      var atual = linhasEsperando();
-      if (!atual.todas) { abrirLista(); atual = linhasEsperando(); }
-      if (i >= atual.ok.length) break;
-      r.ok[i] = atual.ok[i];
-    }
-    if (!abrirLinha(r.ok[i])) { voltarDetalhes(); continue; }
     var al = lerAlvo();
-    if (al.km !== null && al.km > CFG.distMax) { console.log("Comício " + (i + 1) + ": longe (" + al.km + " km)"); voltarDetalhes(); continue; }
-    console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "ESTANDARTE PRETO " : "") + "Nv." + al.nivel + (al.km !== null ? ", " + al.km + " km" : "") +
-      (r.ok[i].seg !== null ? ", " + r.ok[i].seg + "s" : ""));
-    if (al.estandarte) return entrarNoAberto("Estandarte Preto");
-    if (al.nivel >= CFG.comNivelMin) candidatos.push({ i: i, nivel: al.nivel });
     voltarDetalhes();
+    if (al.km !== null && al.km > CFG.distMax) { console.log("Comício " + (i + 1) + ": longe (" + al.km + " km)"); continue; }
+    console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "ESTANDARTE PRETO " : "") + "Nv." + al.nivel +
+      (al.km !== null ? ", " + al.km + " km" : "") + (lin.seg !== null ? ", " + lin.seg + "s" : ""));
+    if (al.estandarte || al.nivel >= CFG.comNivelMin) conferidos.push({ prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel });
   }
-  if (!candidatos.length) { return "nenhum comício com nível " + CFG.comNivelMin + "+ ou Estandarte Preto"; }
+  if (!conferidos.length) return "nenhum comício com nível " + CFG.comNivelMin + "+ ou Estandarte Preto";
+  // Estandarte Preto ganha; empate = o que acaba primeiro (a lista já está em ordem de tempo)
+  var escolha = conferidos.filter(function (c) { return c.est; })[0] || conferidos[0];
+  var alvo = acharLinhaPorPrazo(escolha.prazo);
+  if (!alvo) return "falhou: o comício escolhido sumiu da lista";
+  if (!abrirLinha(alvo)) { voltarDetalhes(); return "falhou: o comício escolhido não abriu"; }
+  return entrarNoAberto(escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel);
+}
 
-  var c = candidatos[0];   // o de menor tempo que serve
-  var lista = linhasEsperando();
-  if (!lista.todas) { abrirLista(); lista = linhasEsperando(); }
-  if (c.i >= lista.ok.length) { return "falhou: o comício escolhido sumiu da lista"; }
-  if (!abrirLinha(lista.ok[c.i])) { voltarDetalhes(); return "falhou: o comício escolhido não abriu"; }
-  return entrarNoAberto("Nv." + c.nivel);
+// ---- Lista de comícios maior que a tela: rola para ver todas as linhas ----
+function rolarListaCom(dir) {   // "baixo" = mostra as de baixo. Devolve false se a lista não mexeu
+  var antes = tela();
+  var x = 420, a = 470, b = 660;
+  if (dir == "baixo") { var p1 = real([x, b]), p2 = real([x + random(-4, 4), a]); swipe(p1[0], p1[1], p2[0], p2[1], random(500, 700)); }
+  else { var q1 = real([x, a]), q2 = real([x + random(-4, 4), b]); swipe(q1[0], q1[1], q2[0], q2[1], random(500, 700)); }
+  espera(900, 1300);
+  var depois = tela();
+  var pedaco = images.clip(antes, 280, 500, 280, 120);
+  var p = images.findImage(depois, pedaco, { threshold: 0.95, region: [270, 470, 300, 180] });
+  pedaco.recycle(); antes.recycle(); depois.recycle();
+  return !(p && Math.abs(p.y - 500) < 8);
+}
+function linhasInteiras() {   // só as linhas que aparecem inteiras na tela
+  var r = linhasEsperando();
+  if (r.minha) todasAsLinhas.minha = true;
+  return r.ok.filter(function (l) { return l.p[1] >= 380 && l.p[1] <= 700 && l.prazo !== null; });
+}
+function todasAsLinhas() {
+  todasAsLinhas.minha = false;
+  for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
+  var todas = [];
+  for (var k = 0; k < 5; k++) {
+    linhasInteiras().forEach(function (l) {
+      if (!todas.some(function (t) { return Math.abs(t.prazo - l.prazo) < 4000; })) todas.push(l);
+    });
+    if (!rolarListaCom("baixo")) break;
+  }
+  todas.sort(function (a, b) { return a.prazo - b.prazo; });
+  return todas;
+}
+function acharLinhaPorPrazo(prazo) {   // acha a linha de novo (pelo horário em que acaba), rolando se precisar
+  function procura() {
+    var l = linhasInteiras();
+    for (var i = 0; i < l.length; i++) if (Math.abs(l[i].prazo - prazo) < 5000) return l[i];
+    return null;
+  }
+  if (!linhasEsperando().todas) abrirLista();
+  var x = procura();
+  if (x) return x;
+  for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
+  for (var k = 0; k < 5; k++) {
+    x = procura();
+    if (x) return x;
+    if (!rolarListaCom("baixo")) break;
+  }
+  return null;
 }
 
 
@@ -1699,10 +1736,17 @@ function balaoMissao(p) {
   // Abre um painel com o botão IR: toca nele para começar a conversa
   var ir = esperaAchar("irbal", 5);
   if (ir) { toca(ir); espera(2000, 2800); }
-  var pu = esperaAchar("pular", 5);
-  if (pu) { toca(pu); espera(1500, 2200); }
-  var ac = esperaAchar("acalmar", 6);
-  if (!ac) return false;
+  // A conversa pode demorar para abrir: até 15 s tocando em Pular (lá em cima) até aparecer o ACALMAR
+  var ac = null;
+  for (var t = 0; t < 15 && !ac; t++) {
+    ac = acha("acalmar");
+    if (ac) break;
+    var pu = acha("pular");
+    if (pu) { toca(pu); espera(1500, 2200); continue; }
+    if (t == 3) { var ir2 = acha("irbal"); if (ir2) { toca(ir2); espera(1500, 2000); } }   // o IR não pegou: toca de novo
+    sleep(1000);
+  }
+  if (!ac) { registrarErro("Exploração: não apareceu ACALMAR"); return false; }
   toca(ac);
   espera(2000, 3000);
   // Se aparecer mais conversa, pula de novo até voltar para Missões
@@ -1795,6 +1839,8 @@ function exploracao() {
 function sairDasTelas() {
   for (var i = 0; i < 4; i++) {
     if (acha("lupa")) return true;
+    var pu = acha("pular");                  // presa numa conversa da exploração
+    if (pu) { toca(pu); espera(1500, 2000); continue; }
     var b = esperaAchar("back", 2);
     if (!b) return false;
     toca(b);
