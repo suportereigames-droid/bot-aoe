@@ -1005,6 +1005,8 @@ function enviarTropa(t, r, est) {
     rolarCards(false); rolarCards(false);
     centro = TROPA[t];
   } else {
+    // Sempre do mesmo jeito que na leitura: começo da lista e depois UMA arrastada para a esquerda
+    rolarCards(false); rolarCards(false);
     rolarCards(true);
     var img2 = tela(), c = centrosRolado(img2);
     img2.recycle();
@@ -1066,6 +1068,8 @@ function farm() {
       if (tu != t) i--;   // usou outra tropa: esta ainda pode ser conferida de novo (vai aparecer como ocupada e é pulada)
       continue;
     }
+    // Problema só com este ponto/recurso (busca, COLETAR, tela de tropa): tenta os outros recursos com a mesma tropa
+    if (/COLETAR|tela de escolher tropa|não abriu a aba/.test(res)) { semPonto[r] = true; avisos.push(r + ": " + res.replace(/^falhou: /, "")); fecharTropas(); i--; continue; }
     if (res.indexOf("falhou") == 0) return res + (enviadas.length ? " (já tinha enviado: " + enviadas.join(", ") + ")" : "");
     if (/nenhum ponto/.test(res)) { semPonto[r] = true; avisos.push(res); i--; continue; }   // mesma tropa, outro recurso
     if (res != "ocupada") avisos.push("tropa " + t + ": " + res);
