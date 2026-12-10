@@ -1160,8 +1160,28 @@ function linhasInteiras() {   // só as linhas que aparecem inteiras na tela
   if (r.minha) todasAsLinhas.minha = true;
   return r.ok.filter(function (l) { return l.p[1] >= 380 && l.p[1] <= 700 && l.prazo !== null; });
 }
+// Número em cima do berrante = quantos comícios tem. Até 3 cabem na tela: não precisa rolar.
+function numeroDeComicios() {
+  var img = tela(), h = achaHorn(img), n = null;
+  if (h) {
+    var t = lerTexto(img, [Math.round(h[0]) + 2, Math.round(h[1]) - 34, 38, 30], 3);
+    var m = /(\d+)/.exec(String(t).replace(/[Oo]/g, "0").replace(/[lI|]/g, "1"));
+    if (m) n = parseInt(m[1], 10);
+  }
+  img.recycle();
+  console.log("Número no berrante: " + (n === null ? "?" : n));
+  return n;
+}
+var LISTA_ROLA = true;   // a lista tem mais linhas do que cabem na tela?
 function todasAsLinhas() {
   todasAsLinhas.minha = false;
+  var n = numeroDeComicios();
+  LISTA_ROLA = !(n !== null && n <= 3);
+  if (!LISTA_ROLA) {   // 1, 2 ou 3: estão todos na tela
+    var vis = linhasInteiras();
+    vis.sort(function (a, b) { return a.prazo - b.prazo; });
+    return vis;
+  }
   for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
   var todas = [];
   for (var k = 0; k < 5; k++) {
@@ -1181,7 +1201,7 @@ function acharLinhaPorPrazo(prazo) {   // acha a linha de novo (pelo horário em
   }
   if (!linhasEsperando().todas) abrirLista();
   var x = procura();
-  if (x) return x;
+  if (x || !LISTA_ROLA) return x;
   for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
   for (var k = 0; k < 5; k++) {
     x = procura();
