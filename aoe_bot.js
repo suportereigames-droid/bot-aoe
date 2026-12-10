@@ -651,6 +651,8 @@ function lanceiroMarcado() {
 function irProMapa() {
   var lupa = esperaAchar("lupa", 3);
   if (lupa) return lupa;
+  // Ficou preso numa tela com a setinha de voltar (Aliança, Missões...): volta até a tela principal
+  if (sairDasTelas()) { lupa = acha("lupa"); if (lupa) return lupa; }
   var mapa = esperaAchar("mapa", 5);
   if (!mapa) { log("Não achei nem a lupa nem o botão do mapa"); return null; }
   log("Indo para o mapa");
@@ -1741,6 +1743,17 @@ function exploracao() {
 
 // ---------------- AJUDA DA ALIANÇA ----------------
 // Quadradinho azul com as mãozinhas em cima do ícone da Aliança = alguém pediu ajuda
+// Volta (setinha de cima) até chegar na tela principal, onde fica a lupa. No máximo 4 vezes.
+function sairDasTelas() {
+  for (var i = 0; i < 4; i++) {
+    if (acha("lupa")) return true;
+    var b = esperaAchar("back", 2);
+    if (!b) return false;
+    toca(b);
+    espera(1300, 1900);
+  }
+  return !!acha("lupa");
+}
 function ajudaAlianca() {
   function achaPedido() {
     var img = tela(), p = achaEmImg(img, "pedido", [820, 680, 380, 180]);
@@ -1767,13 +1780,14 @@ function ajudaAlianca() {
     var a = esperaAchar("ajudaal", 3);
     if (!a) { registrarErro("Ajuda da aliança: sem botão AJUDA"); voltarTela(); garantirMapa(); return "falhou: não achei o botão AJUDA"; }
     toca(a);
-    espera(1500, 2200);
-    if (!esperaAchar("assist", 5)) { voltarTela(); garantirMapa(); return "falhou: a Assistência da aliança não abriu"; }
+    espera(2000, 2800);
   }
-  var b = acha("ajtodos"), r = "ninguém para ajudar";
+  // Espera até 8 s pelo botão AJUDAR TODOS (a tela pode demorar para carregar a lista)
+  var b = null, r = "ninguém para ajudar";
+  for (var j = 0; j < 16 && !b; j++) { b = acha("ajtodos"); if (!b) sleep(500); }
   if (b) { toca(b); espera(1500, 2200); r = "OK: ajudei todos"; }
-  voltarTela();                              // Assistência → Aliança
-  if (acha("alianca")) voltarTela();         // Aliança → jogo
+  else if (!acha("assist")) registrarErro("Ajuda da aliança: não vi a Assistência nem o AJUDAR TODOS");
+  sairDasTelas();                            // Assistência → Aliança → jogo
   garantirMapa();
   return r;
 }
