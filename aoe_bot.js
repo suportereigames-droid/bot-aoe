@@ -1438,7 +1438,9 @@ function construir() {
   var f = abrirFilas();
   if (!f) return "o ícone de filas não está na tela agora";
   console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
-  var m = f.tipo == "construcao" ? /(\d)\s*\/\s*(\d)/.exec(f.txt) : null;
+  // O ícone mostra o soldado = os construtores estão ocupados (o jogo só mostra o martelo quando tem construtor livre)
+  if (f.tipo != "construcao") return "nenhum construtor livre (o ícone mostra o soldado)";
+  var m = /(\d)\s*\/\s*(\d)/.exec(f.txt);
   if (m) {
     console.log("Construtores: " + m[1] + "/" + m[2]);
     if (parseInt(m[1], 10) >= parseInt(m[2], 10)) return "todos os construtores ocupados (" + m[1] + "/" + m[2] + ")";
@@ -1538,7 +1540,7 @@ function ajustarQuantidade() {
 function treinar() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
-  if (TREINO_PRECISA) {
+  if (TREINO_PRECISA && !CFG.treinarMenos) {   // com "treinar menos" ligado sempre tenta (treina o que der)
     var tem = lerRecursosTopo(), falta = [];
     RECS.forEach(function (k) { if (TREINO_PRECISA[k] && tem[k] !== null && tem[k] < TREINO_PRECISA[k]) falta.push(k); });
     if (falta.length) return "aguardando recursos (falta " + falta.join(", ") + ")";
@@ -1546,7 +1548,8 @@ function treinar() {
   var f = abrirFilas();
   if (!f) return "o ícone de filas não está na tela agora";
   console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
-  var m = f.tipo == "treino" ? /(\d)\s*\/\s*(\d)/.exec(f.txt) : null;
+  if (f.tipo != "treino") return "o ícone mostra o martelo: primeiro a construção";
+  var m = /(\d)\s*\/\s*(\d)/.exec(f.txt);
   if (m) {
     console.log("Filas de treino: " + m[1] + "/" + m[2]);
     if (parseInt(m[1], 10) >= parseInt(m[2], 10)) return "todas as filas de treino ocupadas (" + m[1] + "/" + m[2] + ")";
@@ -1802,6 +1805,7 @@ function bot() {
       }
       if (rodando && CFG.construir && Date.now() >= proxConst) {
         var rc = rodar("Construção", construir);
+        if (/^OK|primeiro a construção/.test(rc) || /soldado/.test(rc)) proxTreino = 0;   // ícone pode ter virado soldado: confere o treino já
         // "sem recursos" sem conseguir ler os valores = espera o tempo longo.
         // "aguardando recursos" = só olha a barra de cima no intervalo normal (sem tocar em nada).
         var adia = rc.indexOf("sem recursos") == 0 ? CFG.adiarConst : CFG.intervaloConst;
@@ -1829,7 +1833,8 @@ function bot() {
         if (ra) log("Ajuda da aliança: " + ra);
       }
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
-        rodar("Treino", treinar);
+        var rt = rodar("Treino", treinar) || "";
+        if (/martelo/.test(rt)) proxConst = 0;   // ícone do martelo: a construção vem primeiro
         proxTreino = Date.now() + Math.max(3, CFG.intervaloTreino) * 60000;
       }
       if (CFG.teste) { log("Modo teste: parando"); break; }
