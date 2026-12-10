@@ -497,7 +497,7 @@ function agora() {
     z(d.getHours()) + "-" + z(d.getMinutes()) + "-" + z(d.getSeconds());
 }
 function registrarErro(msg) {
-  if (!CFG.prints) return;
+  if (!CFG.prints) { console.log("(print não salvo: a opção de prints está desligada)"); return; }
   try {
     files.ensureDir(PASTA);
     var ts = agora(), foto = "";
@@ -1889,14 +1889,17 @@ function ajudaAlianca() {
   espera(800, 1200);
   p = achaPedido();                          // confere de novo depois de fechar a lista de comícios
   if (!p) return "";
-  toca(real([p[0], p[1] + 73]));             // ícone da Aliança logo abaixo do quadradinho
-  espera(1800, 2500);
-  // Espera a Aliança (ou, se o jogo já abrir direto, a Assistência)
+  // Ícone da Aliança logo abaixo do quadradinho. Se o jogo não responder ao toque, tenta mais uma vez.
   var tela1 = null;
-  for (var i = 0; i < 16 && !tela1; i++) {
-    if (acha("assist")) tela1 = "assist";
-    else if (acha("alianca")) tela1 = "alianca";
-    else sleep(500);
+  for (var tent = 0; tent < 2 && !tela1; tent++) {
+    if (tent) { p = achaPedido(); if (!p) break; log("Ajuda da aliança: a tela não abriu, tocando de novo"); }
+    toca(real([p[0], p[1] + 70]));
+    espera(1800, 2500);
+    for (var i = 0; i < 10 && !tela1; i++) {   // espera a Aliança (ou, se o jogo abrir direto, a Assistência)
+      if (acha("assist")) tela1 = "assist";
+      else if (acha("alianca")) tela1 = "alianca";
+      else sleep(500);
+    }
   }
   if (!tela1) { registrarErro("Ajuda da aliança: a tela da Aliança não abriu"); garantirMapa(); return "falhou: a tela da Aliança não abriu (print salvo)"; }
   if (tela1 == "alianca") {
