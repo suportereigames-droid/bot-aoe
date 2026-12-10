@@ -1224,7 +1224,15 @@ function entrarNoAberto(desc) {
   espera(600, 1000);
   var mob = acha("mob");
   if (mob) { toca(mob); espera(2000, 3000); }
-  if (acha("mob")) {
+  // A tela às vezes demora para fechar depois do MOBILIZAR: espera até ~6 s antes de concluir
+  var ainda = true;
+  for (var w = 0; w < 6 && ainda; w++) { ainda = !!acha("mob"); if (ainda) sleep(1000); }
+  if (ainda && mob) {   // pode ter sido o toque que não pegou: tenta o MOBILIZAR mais uma vez
+    var mob2 = acha("mob");
+    if (mob2) { log("Comício: o MOBILIZAR não respondeu, tocando de novo"); toca(mob2); espera(2000, 3000); }
+    for (var w2 = 0; w2 < 4 && ainda; w2++) { ainda = !!acha("mob"); if (ainda) sleep(1000); }
+  }
+  if (ainda) {
     // O jogo não deixou mandar: a tropa 1 está ocupada em outra coisa. Não é erro, só espera.
     fecharTropas(); voltarDetalhes();
     comicioDeNovoEm = Date.now() + 60000;
