@@ -166,7 +166,14 @@ class Native(private val rt: Runtime) {
         try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0) } catch (e: Exception) { Log.i("Não zerei o volume: $e") }
     }
     fun openAppSetting(p: String) = startActivity(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$p")
-    fun launch(p: String) { c.packageManager.getLaunchIntentForPackage(p)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun launch(p: String) {
+        val i = c.packageManager.getLaunchIntentForPackage(p)
+        if (i == null) { Log.i("Não achei o app $p para abrir"); return }
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        // Abre pelo serviço de acessibilidade quando der (o Android deixa ele abrir apps com o bot em segundo plano)
+        val ctx: android.content.Context = TapService.instance ?: c
+        try { ctx.startActivity(i) } catch (e: Exception) { Log.i("Não consegui abrir o jogo: $e") }
+    }
 
     // ---------- armazenamento ----------
     fun storeGet(nome: String, k: String): String? = c.getSharedPreferences("st_$nome", 0).getString(k, null)
