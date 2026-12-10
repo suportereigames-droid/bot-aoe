@@ -787,7 +787,7 @@ function cacadaTribos() {
   log("Selecionando a tropa 1");
   // A lista de cards pode ter ficado rolada (o farm rola para ver as tropas 4 e 5):
   // volta para o começo antes de tocar na tropa 1, senão toca na 3
-  rolarCards(false);
+  cardsNoComeco();
   toca(real(TROPA[1]));
   espera(800, 1400);
 
@@ -898,6 +898,32 @@ function centrosRolado(img) {
   var c4 = [d4[0] + 119, 714];
   return { 4: c4, 5: [c4[0] + CARD_PASSO, 714] };
 }
+// Onde está a lista de cards agora? Olha o "4" do card da tropa 4:
+// no começo ele fica na direita (x ~938); arrastada, fica na esquerda.
+function xDoDigito4() {
+  var img = tela(), d4 = achaEmImg(img, "dig4", [0, 585, 1060, 70]);
+  img.recycle();
+  return d4 ? d4[0] : null;
+}
+// Só arrasta se precisar, e confere depois de cada arrastada (no máximo 2)
+function cardsNoComeco() {
+  for (var k = 0; k < 3; k++) {
+    var x = xDoDigito4();
+    if (x !== null && x > 850) return true;
+    if (k == 2) break;
+    rolarCards(false);
+  }
+  return false;
+}
+function cardsArrastados() {
+  for (var k = 0; k < 3; k++) {
+    var x = xDoDigito4();
+    if (x !== null && x < 700) return true;
+    if (k == 2) break;
+    rolarCards(true);
+  }
+  return false;
+}
 function rolarCards(praEsquerda) {
   var y = 714 * fator;
   if (praEsquerda) swipe(900 * fator, y + random(-5, 5), 150 * fator, y + random(-5, 5), random(500, 700));
@@ -908,13 +934,13 @@ function rolarCards(praEsquerda) {
 // Lê o estado das tropas 2 a 5 (na tela de escolher tropa). Deixa os cards rolados para a esquerda.
 function lerEstados() {
   var est = {};
-  // O jogo lembra a lista rolada da última vez: volta para o começo (2 vezes, para garantir) antes de ler 2 e 3
-  rolarCards(false); rolarCards(false);
+  // O jogo lembra a lista rolada da última vez: volta para o começo antes de ler 2 e 3
+  cardsNoComeco();
   var img = tela();
   est[2] = estadoCard(img, TROPA[2]);
   est[3] = estadoCard(img, TROPA[3]);
   img.recycle();
-  rolarCards(true);
+  cardsArrastados();
   img = tela();
   var c = centrosRolado(img);
   if (c) {
@@ -1002,12 +1028,11 @@ function enviarTropa(t, r, est) {
   // Posição do card da tropa t
   var centro;
   if (t <= 3) {
-    rolarCards(false); rolarCards(false);
+    cardsNoComeco();
     centro = TROPA[t];
   } else {
     // Sempre do mesmo jeito que na leitura: começo da lista e depois UMA arrastada para a esquerda
-    rolarCards(false); rolarCards(false);
-    rolarCards(true);
+    cardsArrastados();
     var img2 = tela(), c = centrosRolado(img2);
     img2.recycle();
     if (!c || c[t][0] > 1000) { fecharTropas(); return "falhou: não achei o card da tropa " + t; }
@@ -1016,7 +1041,14 @@ function enviarTropa(t, r, est) {
   // Confere de novo o card antes de tocar: se tiver mãozinha/pezinhos (ocupada), não manda
   var imc = tela(), agora = estadoCard(imc, centro);
   imc.recycle();
-  if (agora != "livre") { est[t] = "ocupado"; fecharTropas(); return "ocupada"; }
+  if (agora != "livre") {   // pode ser a lista ainda deslizando: confere mais uma vez
+    sleep(700);
+    imc = tela(); agora = estadoCard(imc, centro); imc.recycle();
+  }
+  if (agora != "livre") {
+    console.log("Farm: na hora de tocar, o card da tropa " + t + " parecia ocupado (" + centro + ")");
+    est[t] = "ocupado"; fecharTropas(); return "ocupada (conferi o card antes de tocar)";
+  }
   log("Farm: mandando tropa " + t + " para " + r);
   toca(real(centro));
   espera(800, 1300);
@@ -1072,7 +1104,7 @@ function farm() {
     if (/COLETAR|tela de escolher tropa|não abriu a aba/.test(res)) { semPonto[r] = true; avisos.push(r + ": " + res.replace(/^falhou: /, "")); fecharTropas(); i--; continue; }
     if (res.indexOf("falhou") == 0) return res + (enviadas.length ? " (já tinha enviado: " + enviadas.join(", ") + ")" : "");
     if (/nenhum ponto/.test(res)) { semPonto[r] = true; avisos.push(res); i--; continue; }   // mesma tropa, outro recurso
-    if (res != "ocupada") avisos.push("tropa " + t + ": " + res);
+    avisos.push("tropa " + t + ": " + res);
   }
   var txt = enviadas.length ? "OK: enviei " + enviadas.join(", ") : "nenhuma tropa de farm enviada";
   return txt + (avisos.length ? " (" + avisos.join("; ") + ")" : "");
@@ -1223,7 +1255,7 @@ function entrarNoAberto(desc) {
   if (!esperaAchar("mob", 6)) { voltarDetalhes(); return "falhou: a tela de escolher tropa não abriu"; }
   // A lista de cards pode ter ficado rolada (o farm rola para ver as tropas 4 e 5):
   // volta para o começo antes de tocar na tropa 1, senão toca na 3
-  rolarCards(false);
+  cardsNoComeco();
   toca(real(TROPA[1]));
   espera(600, 1000);
   var mob = acha("mob");
