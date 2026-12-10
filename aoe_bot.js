@@ -955,9 +955,17 @@ function buscarPonto(r) {
     var img = tela(), bus = achaEmImg(img, "bus", [0, 450, 1000, 180]);
     img.recycle();
     if (!bus || bus[0] > 600) return { erro: "falhou: não abriu a aba " + r };   // (o BUSCAR das tribos fica mais à direita)
+    log("Farm: BUSCAR (" + r + ")");
     toca(real(bus));
     espera(2500, 3500);
-    var col = esperaAchar("col", 8);
+    var col = esperaAchar("col", 5);
+    if (!col) {
+      // O toque no BUSCAR às vezes não pega: se o painel de busca ainda está aberto, toca de novo
+      var im2 = tela(), bus2 = achaEmImg(im2, "bus", [0, 450, 1000, 180]);
+      im2.recycle();
+      if (bus2 && bus2[0] <= 600) { log("Farm: o BUSCAR não respondeu, tocando de novo"); toca(real(bus2)); espera(2500, 3500); }
+      col = esperaAchar("col", 6);
+    }
     if (!col) return { erro: "falhou: não achei o botão COLETAR (" + r + ")" };
     var resta = lerRestante();
     if (resta === null || resta >= minimo || !minimo) return { col: col };   // sem leitura: segue (não trava o farm)
@@ -1010,6 +1018,17 @@ function enviarTropa(t, r, est) {
   log("Farm: mandando tropa " + t + " para " + r);
   toca(real(centro));
   espera(800, 1300);
+  // Tocar numa tropa que está coletando abre "Parar de coletar e reconvocar?": cancela e não manda essa
+  var imr = tela(), rv = achaEmImg(imr, "reconv"), cn = rv ? achaEmImg(imr, "cancelar2") : null;
+  imr.recycle();
+  if (rv) {
+    log("Farm: a tropa " + t + " já estava coletando (o jogo perguntou se quer reconvocar): cancelei");
+    if (cn) toca(real(cn)); else voltarTela();
+    espera(1000, 1500);
+    est[t] = "ocupado";
+    fecharTropas();
+    return "ocupada";
+  }
   var mob = acha("mob");
   if (!mob) return "falhou: sumiu o botão MOBILIZAR";
   toca(mob);
