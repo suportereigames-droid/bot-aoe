@@ -246,8 +246,8 @@ var painel = floaty.rawWindow(
 
 var bolha = floaty.rawWindow(
   <frame>
-    <button id="b" text="AoE ▶" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC2E7D32" arrastar="true" visibility="gone"/>
-    <button id="bR" text="AoE ■" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CCC62828" arrastar="true"/>
+    <button id="b" text="AoE ▶" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC2E7D32" visibility="gone"/>
+    <button id="bR" text="AoE ■" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CCC62828"/>
   </frame>
 );
 
@@ -257,7 +257,6 @@ function telaAtual() {
   return { w: m.widthPixels, h: m.heightPixels };
 }
 function esconder(w) {
-  if (w === bolha) guardarPosBolha();
   w.setTouchable(false); w.setSize(1, 1); w.setPosition(0, 0);
 }
 // A bolinha pode ser arrastada: guarda onde você deixou (precisa do app atualizado; no antigo fica na esquerda)
@@ -285,9 +284,8 @@ function posicionarBolha() {
   ui.run(function () {
     var t = telaAtual();
     exibir(bolha);
-    var bx = store.get("bolhaX", null), by = store.get("bolhaY", null);
-    if (bx !== null && by !== null) bolha.setPosition(Math.min(Number(bx), t.w - 60), Math.min(Number(by), t.h - 60));
-    else bolha.setPosition(0, Math.round(t.h * 0.5));
+    // Fixa na esquerda, no meio da altura: em cima não pode (tampa a setinha de voltar do jogo)
+    bolha.setPosition(0, Math.round(t.h * 0.5));
   });
 }
 function minimizar() {
@@ -765,6 +763,8 @@ function real(p) { return [p[0] * fator, p[1] * fator]; }
 // Toca com uma pequena variação de posição
 function toca(p) {
   pararAgora();
+  // Nunca toca fora do jogo (ex.: você abriu o Registro): o loop pausa e espera voltar
+  if (!noJogo()) { console.log("(toque cancelado: o jogo não está na frente)"); return; }
   if (!auto.service) throw "a Acessibilidade do AutoX está desligada (sem ela o bot não consegue tocar)";
   click(p[0] + random(-10, 10), p[1] + random(-7, 7)); }
 // No AutoX deste tablet, images.pixel() em imagens redimensionadas lê com X e Y
@@ -1493,7 +1493,12 @@ function abrirLista() {
 }
 function voltarDetalhes() {
   var b = esperaAchar("back", 3);
-  if (b) { toca(b); espera(1500, 2200); }
+  if (b) { toca(b); espera(1500, 2200); return; }
+  // Não reconheci a setinha: se ainda está na tela do comício (PARTICIPAR), toca no canto de cima (voltar)
+  if (acha("part") || acha("mob")) {
+    if (acha("mob")) fecharTropas();
+    if (acha("part")) { log("Comício: não achei a setinha de voltar, tocando no canto de cima à esquerda"); registrarErro("Comício: setinha de voltar não reconhecida"); toca(real([66, 30])); espera(1500, 2200); }
+  }
 }
 function fecharLista() {
   if (acha("back")) voltarDetalhes();
@@ -1743,8 +1748,13 @@ function acharLinhaPorPrazo(prazo) {   // acha a linha de novo (pelo horário em
     for (var i = 0; i < l.length; i++) if (Math.abs(l[i].prazo - prazo) < 5000) return l[i];
     return null;
   }
-  if (!linhasEsperando().todas) abrirLista();
-  var x = procura();
+  // A lista pode ainda estar voltando (animação) depois de sair do comício: tenta 3 vezes
+  var x = null;
+  for (var ta = 0; ta < 3 && !x; ta++) {
+    if (ta) sleep(900);
+    if (!linhasEsperando().todas) { if (acha("part")) voltarDetalhes(); abrirLista(); }
+    x = procura();
+  }
   if (x || !LISTA_ROLA) return x;
   for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
   for (var k = 0; k < 5; k++) {
@@ -2652,9 +2662,10 @@ function bot() {
       TAREFA = nome; PASSOS = [];
       try { r = fn(); }
       catch (err) { if (!rodando || /ParadoException/.test(String(err))) throw err; r = "falhou: erro: " + err; }
+      if (r.indexOf("falhou") == 0 && !noJogo()) r = "pausado: o jogo não está na frente";   // não conta como falha
       log(nome + ": " + r);
       if (r.indexOf("falhou") == 0) { falhas++; registrarErro(nome + ": " + r); }
-      else falhas = 0;
+      else if (r.indexOf("pausado") != 0) falhas = 0;
       TAREFA = "esperando a próxima tarefa";
       return r;
     };
