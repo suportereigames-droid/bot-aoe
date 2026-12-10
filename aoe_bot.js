@@ -785,6 +785,9 @@ function cacadaTribos() {
   // Tropa 1 (sempre o primeiro card, seja qual for o herói nele)
   if (!esperaAchar("ba", 6)) return "falhou: o painel da Batalha Automática não abriu";
   log("Selecionando a tropa 1");
+  // A lista de cards pode ter ficado rolada (o farm rola para ver as tropas 4 e 5):
+  // volta para o começo antes de tocar na tropa 1, senão toca na 3
+  rolarCards(false);
   toca(real(TROPA[1]));
   espera(800, 1400);
 
@@ -1189,6 +1192,9 @@ function entrarNoAberto(desc) {
   toca(part);
   espera(1300, 1900);
   if (!esperaAchar("mob", 6)) { voltarDetalhes(); return "falhou: a tela de escolher tropa não abriu"; }
+  // A lista de cards pode ter ficado rolada (o farm rola para ver as tropas 4 e 5):
+  // volta para o começo antes de tocar na tropa 1, senão toca na 3
+  rolarCards(false);
   toca(real(TROPA[1]));
   espera(600, 1000);
   var mob = acha("mob");
