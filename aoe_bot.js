@@ -1523,9 +1523,20 @@ function entrarNoAberto(desc) {
   var part = esperaAchar("part", 4);
   if (!part) { voltarDetalhes(); return "falhou: não achei PARTICIPAR DO AGRUPAMENTO"; }
   log("Entrando no comício: " + desc);
-  toca(part);
-  espera(1300, 1900);
-  if (!esperaAchar("mob", 6)) { voltarDetalhes(); return "falhou: a tela de escolher tropa não abriu"; }
+  // O jogo às vezes ignora o toque no PARTICIPAR: se a tela de tropas não abrir e o botão continuar lá, toca de novo
+  var abriu = false;
+  for (var tp = 0; tp < 3 && !abriu; tp++) {
+    if (tp) {
+      var part2 = acha("part");
+      if (!part2) break;
+      log("Comício: o PARTICIPAR não respondeu, tocando de novo");
+      part = part2;
+    }
+    toca(part);
+    espera(1300, 1900);
+    abriu = !!esperaAchar("mob", 4);
+  }
+  if (!abriu) { voltarDetalhes(); return "falhou: a tela de escolher tropa não abriu (toquei no PARTICIPAR e nada)"; }
   // A lista de cards pode ter ficado rolada (o farm rola para ver as tropas 4 e 5):
   // volta para o começo antes de tocar na tropa 1, senão toca na 3
   cardsNoComeco();
@@ -2496,14 +2507,26 @@ function exploracao() {
 // Quadradinho azul com as mãozinhas em cima do ícone da Aliança = alguém pediu ajuda
 // Volta (setinha de cima) até chegar na tela principal, onde fica a lupa. No máximo 4 vezes.
 function sairDasTelas() {
-  for (var i = 0; i < 5; i++) {
+  var cantoTentado = 0;
+  for (var i = 0; i < 6; i++) {
     if (acha("lupa")) return true;
     var pu = acha("pular");                  // presa numa conversa da exploração
     if (pu) { toca(pu); espera(1500, 2000); continue; }
     var xx = acha("xdesp");                  // janela com X no canto (ex.: Tarefa de despacho)
     if (xx) { toca(xx); espera(1200, 1700); continue; }
+    if (acha("mob")) { fecharTropas(); continue; }   // presa na tela de escolher tropa (MOBILIZAR)
     var b = esperaAchar("back", 2);
-    if (!b) return false;
+    if (!b) {
+      if (acha("mapa")) return false;          // está na cidade: quem chamou toca no mapa
+      // Não reconheci a setinha: toca no canto de cima à esquerda, onde fica o "voltar" nas telas do jogo
+      if (cantoTentado >= 2) return false;
+      cantoTentado++;
+      telaDesconhecida("não achei a lupa nem a setinha de voltar; toquei no canto de cima (voltar)");
+      log("Não achei a setinha de voltar: tocando no canto de cima à esquerda");
+      toca(real([66, 30]));
+      espera(1500, 2000);
+      continue;
+    }
     toca(b);
     espera(1300, 1900);
   }
