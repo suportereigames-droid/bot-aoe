@@ -23,7 +23,7 @@ var PADRAO = {
   farmar: false, madeira: 0, pedra: 0, ouro: 0, alimento: 0,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 10, adiarConst: 60, usarItens: false,
-  treinar: false, intervaloTreino: 10, usarItensT: false,
+  treinar: false, intervaloTreino: 10, usarItensT: false, treinarMenos: true,
   prints: true, teste: false
 };
 function lerCfg() {
@@ -157,6 +157,7 @@ var painel = floaty.rawWindow(
             <text id="rVal" w="64" gravity="center" textSize="14sp" textStyle="bold"/>
             <button id="rMais" text="+" w="44" h="40"/>
           </horizontal>
+          <Switch id="treinarMenos" text="Sem recurso para tudo: treinar a quantidade que der" textSize="13sp"/>
           <Switch id="usarItensT" text="Usar itens de recurso (Uso rápido) se der para completar" textSize="13sp"/>
         </vertical>
 
@@ -248,6 +249,7 @@ function mostrarCfg() {
     painel.usarItens.setChecked(CFG.usarItens);
     painel.treinar.setChecked(CFG.treinar);
     painel.usarItensT.setChecked(CFG.usarItensT);
+    painel.treinarMenos.setChecked(CFG.treinarMenos);
     painel.rVal.setText(CFG.intervaloTreino + " min");
     painel.kVal.setText(CFG.intervaloConst + " min");
     painel.aVal.setText(CFG.adiarConst + " min");
@@ -262,6 +264,7 @@ function lerTela() {
   CFG.usarItens = painel.usarItens.isChecked();
   CFG.treinar = painel.treinar.isChecked();
   CFG.usarItensT = painel.usarItensT.isChecked();
+  CFG.treinarMenos = painel.treinarMenos.isChecked();
   CFG.prints = painel.prints.isChecked();
   CFG.teste = painel.teste.isChecked();
   for (var k in CFG) store.put(k, CFG[k]);
@@ -1452,6 +1455,21 @@ function lerCustoTreino() {
   img.recycle();
   return r;
 }
+// Barra de quantidade na tela de treinar: acha a maior quantidade cujo custo fica branco.
+var BARRA_Q = { x0: 915, x1: 1300, y: 550 };
+function ajustarQuantidade() {
+  var lo = 0, hi = 1, achou = -1;
+  for (var i = 0; i < 7; i++) {
+    var meio = (lo + hi) / 2;
+    toca(real([BARRA_Q.x0 + (BARRA_Q.x1 - BARRA_Q.x0) * meio, BARRA_Q.y]));
+    espera(500, 800);
+    if (custoTreinoVermelho()) hi = meio; else { achou = meio; lo = meio; }
+  }
+  if (achou < 0.02) return false;
+  toca(real([BARRA_Q.x0 + (BARRA_Q.x1 - BARRA_Q.x0) * achou, BARRA_Q.y]));
+  espera(500, 800);
+  return !custoTreinoVermelho();
+}
 function treinar() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
@@ -1485,7 +1503,12 @@ function treinar() {
     var pede = lerCustoTreino(), ok = RECS.some(function (k) { return pede[k]; });
     console.log("Treino pede: " + JSON.stringify(pede));
     var foi = false;
-    if (CFG.usarItensT && !treinoItensTentados) {
+    if (CFG.treinarMenos) {
+      log("Treino: sem recurso para tudo, procurando a quantidade que dá");
+      foi = ajustarQuantidade();
+      if (foi) tb = esperaAchar("treinb", 3) || tb;
+    }
+    if (!foi && CFG.usarItensT && !treinoItensTentados) {
       treinoItensTentados = true; salvarTreino();
       toca(tb); espera(1500, 2200);            // abre a tela de Recursos
       var ru = usarItensDeRecurso();
