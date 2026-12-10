@@ -215,7 +215,7 @@ var painel = floaty.rawWindow(
           <button id="tropasSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
         <vertical id="tropasCfg" visibility="gone" padding="10 0 0 6" bg="#10000000">
-          <text text="Herói principal de cada tropa. O bot reconhece o rosto na coluna da direita para saber qual tropa está livre. Toque para trocar. Herói novo: mande o rosto e o nome para cadastrar." textSize="11sp" textColor="#777777"/>
+          <text text="Herói principal de cada tropa. O bot reconhece o rosto na coluna da direita para saber qual tropa está livre. Toque para escolher na lista. Herói novo: mande o rosto e o nome para cadastrar." textSize="11sp" textColor="#777777"/>
           <horizontal gravity="center_vertical"><text text="Tropa 1 (comícios/tribos)" textSize="13sp" layout_weight="1"/><button id="hT1" w="170" h="40" textSize="12sp"/></horizontal>
           <horizontal gravity="center_vertical"><text text="Tropa 2" textSize="13sp" layout_weight="1"/><button id="hT2" w="170" h="40" textSize="12sp"/></horizontal>
           <horizontal gravity="center_vertical"><text text="Tropa 3" textSize="13sp" layout_weight="1"/><button id="hT3" w="170" h="40" textSize="12sp"/></horizontal>
@@ -304,7 +304,7 @@ function mostrarCfg() {
     painel.cVal.setText(CFG.vigiaSeg + " s");
     painel.dVal.setText(CFG.distMax + " km");
     painel.tVal.setText(CFG.tempoCom + " min");
-    for (var tq = 1; tq <= 5; tq++) painel["hT" + tq].setText((CFG["tropa" + tq] || "— escolher —") + "  ⟳");
+    for (var tq = 1; tq <= 5; tq++) painel["hT" + tq].setText((CFG["tropa" + tq] || "— escolher —") + "  ▾");
     painel.farmar.setChecked(CFG.farmar);
     painel.farmar.setText("Farmar recursos (" + totalFarm() + (totalFarm() == 1 ? " tropa)" : " tropas)"));
     RECURSOS.forEach(function (r) { painel[r + "V"].setText(String(CFG[r])); });
@@ -348,6 +348,42 @@ function ajusta(campo, passo, min, max) {
   CFG[campo] = Math.max(min, Math.min(max, CFG[campo] + passo));
   store.put(campo, CFG[campo]);
   mostrarCfg();
+}
+
+// Lista para escolher o herói de uma tropa (abre por cima do pop-up)
+function escXml(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;"); }
+var janelaHerois = null;
+function escolherHeroi(tq) {
+  try { if (janelaHerois) janelaHerois.close(); } catch (e) {}
+  var nomes = Object.keys(HEROIS).sort();
+  var xml = '<frame><card w="300" cardCornerRadius="14dp" cardBackgroundColor="#FAFFFFFF" cardElevation="14dp">' +
+    '<vertical padding="12 10"><text text="Herói da tropa ' + tq + '" textSize="16sp" textStyle="bold" textColor="#222222"/>' +
+    '<text text="Toque no herói. Se ele estiver em outra tropa, sai de lá." textSize="11sp" textColor="#888888"/>' +
+    '<scroll><vertical>';
+  nomes.forEach(function (n, i) {
+    var em = tropaDoHeroi(n), rot = n + (em == tq ? "  ✓" : em ? "  (tropa " + em + ")" : "");
+    xml += '<button id="hx' + i + '" text="' + escXml(rot) + '" w="*" h="44" textSize="14sp"/>';
+  });
+  xml += '<button id="hxNada" text="— nenhum —" w="*" h="44" textSize="13sp"/>' +
+    '</vertical></scroll><button id="hxCancel" text="Cancelar" w="*" h="44"/></vertical></card></frame>';
+  var w = floaty.rawWindow(xml);
+  janelaHerois = w;
+  exibir(w);
+  function escolhe(n) {
+    var em = n ? tropaDoHeroi(n) : 0;
+    if (em && em != tq) { CFG["tropa" + em] = ""; store.put("tropa" + em, ""); toast(n + " saiu da tropa " + em); }
+    CFG["tropa" + tq] = n; store.put("tropa" + tq, n); imgsHerois = {};
+    w.close(); janelaHerois = null; mostrarCfg();
+  }
+  nomes.forEach(function (n, i) { w["hx" + i].click(function () { escolhe(n); }); });
+  w.hxNada.click(function () { escolhe(""); });
+  w.hxCancel.click(function () { w.close(); janelaHerois = null; });
+  setTimeout(function () {
+    ui.run(function () {
+      var t = telaAtual();
+      w.setPosition(Math.max(0, Math.round((t.w - w.getWidth()) / 2)), Math.max(0, Math.round((t.h - w.getHeight()) / 2)));
+    });
+  }, 150);
 }
 
 var rodando = false, botThread = null;
@@ -400,17 +436,8 @@ ui.run(function () {
   painel.cMenos.click(function () { ajusta("vigiaSeg", -1, 1, 60); });
   painel.cMais.click(function () { ajusta("vigiaSeg", 1, 1, 60); });
   painel.tMenos.click(function () { ajusta("tempoCom", -1, 1, 30); });
-  // Tropas: cada toque passa para o próximo herói que não está em outra tropa (e "— escolher —" para limpar)
-  [1, 2, 3, 4, 5].forEach(function (tq) {
-    painel["hT" + tq].click(function () {
-      var nomes = [""].concat(Object.keys(HEROIS)), atual = nomes.indexOf(CFG["tropa" + tq]);
-      for (var k = 1; k <= nomes.length; k++) {
-        var n = nomes[(atual + k) % nomes.length];
-        if (n === "" || !tropaDoHeroi(n)) { CFG["tropa" + tq] = n; break; }
-      }
-      store.put("tropa" + tq, CFG["tropa" + tq]); imgsHerois = {}; mostrarCfg();
-    });
-  });
+  // Tropas: toca e abre a lista de heróis para escolher
+  [1, 2, 3, 4, 5].forEach(function (tq) { painel["hT" + tq].click(function () { escolherHeroi(tq); }); });
   painel.tMais.click(function () { ajusta("tempoCom", 1, 1, 30); });
   RECURSOS.forEach(function (r) {
     painel[r + "M"].click(function () {
@@ -1548,6 +1575,17 @@ function comicios() {
       continue;
     }
     var al = lerAlvo();
+    // Já está na tela do comício: se ele é o escolhido de qualquer jeito, entra direto (sem voltar e abrir de novo).
+    // Escolhido = Estandarte Preto (o primeiro, a lista está em ordem de tempo) ou o único/último que sobrou sem outro bom antes.
+    var serveJa = !(al.km !== null && al.km > CFG.distMax) && (al.estandarte || al.nivel >= CFG.comNivelMin);
+    var estAntes = conferidos.some(function (c) { return c.est; });
+    var ultimo = i == Math.min(todos.length, 6) - 1;
+    if (serveJa && !estAntes && (al.estandarte || (ultimo && !conferidos.length))) {
+      var dsc = al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel;
+      console.log("Comício " + (i + 1) + ": " + dsc + (al.km !== null ? ", " + al.km + " km" : "") + " — é o escolhido, entrando direto");
+      COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "ok", longe: false, bom: { prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel } });
+      return entrarNoAberto(dsc);
+    }
     voltarDetalhes();
     if (al.km !== null && al.km > CFG.distMax) {
       console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel) + " a " + al.km + " km (acima do limite)");
