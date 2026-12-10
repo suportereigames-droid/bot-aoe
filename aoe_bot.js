@@ -1653,6 +1653,25 @@ function balaoMissao(p) {
   }
   return true;
 }
+// Coleta as missões já feitas (mãozinha / balãozinho com certinho verde). Não gasta energia.
+function coletarProntas() {
+  var n = 0;
+  for (var i = 0; i < 8; i++) {
+    var im = tela(), R = [392, 150, 1048, 650];
+    var p = achaEmImg(im, "maook", R) || achaEmImg(im, "balaook", R);
+    im.recycle();
+    if (!p) break;
+    log("Exploração: coletando recompensa");
+    toca(real(p));
+    espera(2000, 2800);
+    if (!esperaAchar("missoes", 4)) {
+      registrarErro("Exploração: depois de coletar apareceu uma tela que eu não conheço");
+      return n;
+    }
+    n++;
+  }
+  return n;
+}
 function exploracao() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
@@ -1662,9 +1681,11 @@ function exploracao() {
   var pode = Math.floor(e * CFG.energiaMax / 5 + 0.001);
   console.log("Exploração: energia " + Math.round(e * CFG.energiaMax) + " → dá para " + pode + " missão(ões)");
   if (pode < 1) return "sem energia para missões (precisa de 5)";
-  var feitas = 0, falta = false;
+  var feitas = 0, falta = false, coletas = 0;
   for (var k = 0; k < 12; k++) {
     if (!abrirExploracao()) { voltarTela(); garantirMapa(); return "falhou: não abriu Missões → Exploração" + (feitas ? " (fiz " + feitas + ")" : ""); }
+    coletas += coletarProntas();
+    if (!acha("missoes")) { garantirMapa(); return "falhou: tela desconhecida depois de coletar (print salvo)"; }
     var im = tela(), R = [392, 150, 1048, 650];
     var mao = CFG.mAjudar ? achaEmImg(im, "mao", R) : null;
     var bal = !mao && CFG.mBalao ? achaEmImg(im, "balao", R) : null;
@@ -1682,7 +1703,7 @@ function exploracao() {
         if (CFG.mPergam && feitas < pode) pg = pergaminho();
       }
       voltarTela(); garantirMapa();
-      return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "nenhuma missão agora") + (pg ? "; " + pg : "") + (falta ? "; sem energia para o resto" : "");
+      return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "nenhuma missão agora") + (coletas ? ", coletei " + coletas : "") + (pg ? "; " + pg : "") + (falta ? "; sem energia para o resto" : "");
     }
     if (mao) {
       log("Exploração: ajudando um aliado");
