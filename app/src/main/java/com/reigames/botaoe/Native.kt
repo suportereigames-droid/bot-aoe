@@ -1,0 +1,200 @@
+package com.reigames.botaoe
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.*
+import android.provider.Settings
+import android.util.Base64
+import android.widget.Toast
+import com.google.android.gms.tasks.Tasks
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import org.json.JSONArray
+import org.json.JSONObject
+import org.mozilla.javascript.Function
+import org.opencv.android.Utils
+import org.opencv.core.*
+import org.opencv.imgcodecs.Imgcodecs
+import org.opencv.imgproc.Imgproc
+import java.io.File
+import java.util.concurrent.CopyOnWriteArrayList
+
+/** Imagem (OpenCV, RGBA). O script chama getWidth()/getHeight()/recycle(). */
+class Img(var mat: Mat) {
+    fun getWidth(): Int = mat.cols()
+    fun getHeight(): Int = mat.rows()
+    fun recycle() { mat.release() }
+}
+
+/** Funções que o prelude.js expõe ao script com nomes do AutoX. */
+class Native(private val rt: Runtime) {
+    private val c: Context get() = rt.svc
+    private val janelas = CopyOnWriteArrayList<XmlUi.Janela>()
+    private var wake: PowerManager.WakeLock? = null
+    private val ocrEngine by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+
+    // ---------- básico ----------
+    fun log(s: String) = Log.i(s)
+    fun toast(s: String) { rt.main.post { Toast.makeText(c, s, Toast.LENGTH_SHORT).show() } }
+    fun sleep(ms: Double) {
+        val fim = System.currentTimeMillis() + ms.toLong()
+        while (true) {
+            if (!rt.ativo) throw ParadoException()
+            val falta = fim - System.currentTimeMillis()
+            if (falta <= 0) return
+            try { Thread.sleep(minOf(falta, 500)) } catch (e: InterruptedException) { throw ParadoException() }
+        }
+    }
+    fun exit() { Thread { rt.stop() }.start(); throw ParadoException() }
+    fun onExit(fn: Function) { rt.exitFns.add(fn) }
+
+    // ---------- tela e toques ----------
+    fun hasCapture(): Boolean = rt.svc.temCaptura()
+    fun capture(): Img = Img(rt.svc.capturar())
+    private fun acc(): TapService = TapService.instance ?: throw IllegalStateException("a Acessibilidade do Bot AoE está desligada")
+    fun tap(x: Double, y: Double) { acc().tap(x.toFloat(), y.toFloat()) }
+    fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
+    fun accOn(): Boolean = TapService.instance != null
+    fun pkg(): String = TapService.lastPackage
+    private fun dm() = android.util.DisplayMetrics().also {
+        @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)
+    }
+    fun devW(): Int = dm().widthPixels
+    fun devH(): Int = dm().heightPixels
+    fun vibrate(ms: Double) {
+        val v = c.getSystemService(Vibrator::class.java)
+        v?.vibrate(VibrationEffect.createOneShot(ms.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+    @Suppress("DEPRECATION")
+    fun keepOn(on: Boolean) {
+        try {
+            if (on && wake == null) {
+                wake = (c.getSystemService(Context.POWER_SERVICE) as PowerManager)
+                    .newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "botaoe:tela")
+                wake?.acquire()
+            } else if (!on) { wake?.let { if (it.isHeld) it.release() }; wake = null }
+        } catch (_: Exception) {}
+    }
+
+    // ---------- imagens ----------
+    fun imgFromB64(b64: String): Img {
+        val bytes = Base64.decode(b64, Base64.DEFAULT)
+        val bgr = Imgcodecs.imdecode(MatOfByte(*bytes), Imgcodecs.IMREAD_COLOR)
+        val rgba = Mat(); Imgproc.cvtColor(bgr, rgba, Imgproc.COLOR_BGR2RGBA); bgr.release()
+        return Img(rgba)
+    }
+    private fun rgb(m: Mat): Mat { val o = Mat(); Imgproc.cvtColor(m, o, Imgproc.COLOR_RGBA2RGB); return o }
+    private fun regiao(img: Img, x: Double, y: Double, w: Double, h: Double): Rect {
+        val W = img.getWidth(); val H = img.getHeight()
+        if (w < 0 || h < 0) return Rect(0, 0, W, H)
+        val x0 = x.toInt().coerceIn(0, W - 1); val y0 = y.toInt().coerceIn(0, H - 1)
+        val x1 = (x + w).toInt().coerceIn(x0 + 1, W); val y1 = (y + h).toInt().coerceIn(y0 + 1, H)
+        return Rect(x0, y0, x1 - x0, y1 - y0)
+    }
+    /** Melhor posição do template: [x, y, nota] relativo à imagem inteira, ou null. */
+    private fun melhor(img: Img, tpl: Img, x: Double, y: Double, w: Double, h: Double): DoubleArray? {
+        val r = regiao(img, x, y, w, h)
+        if (r.width < tpl.getWidth() || r.height < tpl.getHeight()) return null
+        val sub = rgb(img.mat.submat(r)); val t = rgb(tpl.mat)
+        val res = Mat()
+        Imgproc.matchTemplate(sub, t, res, Imgproc.TM_CCOEFF_NORMED)
+        val mm = Core.minMaxLoc(res)
+        sub.release(); t.release(); res.release()
+        return doubleArrayOf(mm.maxLoc.x + r.x, mm.maxLoc.y + r.y, mm.maxVal)
+    }
+    fun findImage(img: Img, tpl: Img, thr: Double, x: Double, y: Double, w: Double, h: Double): DoubleArray? {
+        val m = melhor(img, tpl, x, y, w, h) ?: return null
+        return if (m[2] >= thr) doubleArrayOf(m[0], m[1]) else null
+    }
+    fun matchBest(img: Img, tpl: Img, x: Double, y: Double, w: Double, h: Double): Double = melhor(img, tpl, x, y, w, h)?.get(2) ?: 0.0
+    fun resize(img: Img, w: Double, h: Double): Img {
+        val o = Mat(); Imgproc.resize(img.mat, o, Size(w, h), 0.0, 0.0, Imgproc.INTER_AREA); return Img(o)
+    }
+    fun clip(img: Img, x: Double, y: Double, w: Double, h: Double): Img {
+        val o = Mat(); img.mat.submat(regiao(img, x, y, w, h)).copyTo(o); return Img(o)
+    }
+    fun scale(img: Img, fx: Double, fy: Double): Img {
+        val o = Mat(); Imgproc.resize(img.mat, o, Size(), fx, fy, Imgproc.INTER_CUBIC); return Img(o)
+    }
+    /** Cor ARGB do ponto (x, y). */
+    fun pixel(img: Img, x: Double, y: Double): Int {
+        val xi = x.toInt(); val yi = y.toInt()
+        if (xi < 0 || yi < 0 || xi >= img.getWidth() || yi >= img.getHeight()) return 0
+        val p = img.mat.get(yi, xi)
+        return (255 shl 24) or (p[0].toInt() shl 16) or (p[1].toInt() shl 8) or p[2].toInt()
+    }
+    fun save(img: Img, path: String, quality: Double) {
+        val f = arquivo(path); f.parentFile?.mkdirs()
+        val bgr = Mat(); Imgproc.cvtColor(img.mat, bgr, Imgproc.COLOR_RGBA2BGR)
+        Imgcodecs.imwrite(f.absolutePath, bgr, MatOfInt(Imgcodecs.IMWRITE_JPEG_QUALITY, quality.toInt()))
+        bgr.release()
+    }
+
+    // ---------- OCR (ML Kit, no aparelho) ----------
+    /** JSON: [{text, l, t, r, b}] */
+    fun ocr(img: Img): String {
+        val bmp = Bitmap.createBitmap(img.getWidth(), img.getHeight(), Bitmap.Config.ARGB_8888)
+        Utils.matToBitmap(img.mat, bmp)
+        val arr = JSONArray()
+        try {
+            val res = Tasks.await(ocrEngine.process(InputImage.fromBitmap(bmp, 0)))
+            for (b in res.textBlocks) for (l in b.lines) {
+                val bb = l.boundingBox ?: continue
+                arr.put(JSONObject().put("text", l.text).put("l", bb.left).put("t", bb.top).put("r", bb.right).put("b", bb.bottom))
+            }
+        } catch (e: Exception) { Log.i("OCR falhou: $e") }
+        bmp.recycle()
+        return arr.toString()
+    }
+
+    // ---------- sistema ----------
+    fun startActivity(action: String, data: String) {
+        val i = Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (data.isNotEmpty()) i.data = Uri.parse(data)
+        try { c.startActivity(i) } catch (e: Exception) { Log.i("Não abriu $action: $e") }
+    }
+    fun openAppSetting(p: String) = startActivity(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$p")
+    fun launch(p: String) { c.packageManager.getLaunchIntentForPackage(p)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+
+    // ---------- armazenamento ----------
+    fun storeGet(nome: String, k: String): String? = c.getSharedPreferences("st_$nome", 0).getString(k, null)
+    fun storePut(nome: String, k: String, json: String) { c.getSharedPreferences("st_$nome", 0).edit().putString(k, json).apply() }
+
+    /** /sdcard/Download/... continua valendo se o app tiver acesso a arquivos; senão usa a pasta do app. */
+    fun arquivo(path: String): File {
+        val f = File(path)
+        if (path.startsWith("/sdcard") || path.startsWith("/storage")) {
+            val podeExterno = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+            if (!podeExterno) return File(c.getExternalFilesDir(null), path.substringAfter("Download/", f.name))
+        }
+        return f
+    }
+    fun ensureDir(p: String) { arquivo(p).let { (if (p.endsWith("/")) it else it.parentFile)?.mkdirs() } }
+    fun append(p: String, s: String) { arquivo(p).apply { parentFile?.mkdirs(); appendText(s) } }
+    fun listDir(p: String): Array<String> = arquivo(p).list() ?: arrayOf()
+    fun remove(p: String): Boolean = arquivo(p).delete()
+    fun exists(p: String): Boolean = arquivo(p).exists()
+    fun read(p: String): String = arquivo(p).readText()
+    fun write(p: String, s: String) { arquivo(p).apply { parentFile?.mkdirs(); writeText(s) } }
+
+    // ---------- threads e tempo ----------
+    fun thread(fn: Function): Thread = rt.novaThread(fn)
+    fun timer(fn: Function, ms: Double, repetir: Boolean): Int = rt.timer(fn, ms.toLong(), repetir)
+    fun clearTimer(id: Double) = rt.cancelarTimer(id.toInt())
+    fun uiRun(fn: Function) = rt.naUi(fn)
+
+    // ---------- janelas flutuantes ----------
+    fun winCreate(xml: String): XmlUi.Janela {
+        var j: XmlUi.Janela? = null
+        val latch = java.util.concurrent.CountDownLatch(1)
+        rt.main.post { try { j = XmlUi.criar(c, xml, rt) } catch (e: Exception) { Log.i("Erro no pop-up: $e") } finally { latch.countDown() } }
+        latch.await()
+        val jj = j ?: throw IllegalStateException("não consegui criar o pop-up (permissão de sobrepor apps?)")
+        janelas.add(jj)
+        return jj
+    }
+    fun fecharJanelas() { janelas.forEach { it.close() }; janelas.clear() }
+}

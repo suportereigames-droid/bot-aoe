@@ -1,0 +1,153 @@
+package com.reigames.botaoe
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.media.projection.MediaProjectionManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Environment
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.view.View
+import android.widget.*
+import java.io.File
+
+/** Tela principal: permissões, iniciar/parar, atualizar e importar script, registro. */
+class MainActivity : Activity() {
+    private val REQ_CAPTURA = 1
+    private val REQ_IMPORTAR = 2
+    private lateinit var status: TextView
+    private lateinit var registro: TextView
+    private lateinit var versoes: TextView
+    private lateinit var permAcc: Button
+    private lateinit var permSob: Button
+    private lateinit var permBat: Button
+    private lateinit var permArq: Button
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun botao(t: String, cor: String = "#37474F", acao: () -> Unit) = Button(this).apply {
+        text = t; isAllCaps = false; textSize = 16f; setTextColor(Color.WHITE)
+        background = GradientDrawable().apply { setColor(Color.parseColor(cor)); cornerRadius = dp(10).toFloat() }
+        setOnClickListener { acao() }
+        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(54)).apply { topMargin = dp(8) }
+    }
+    private fun titulo(t: String) = TextView(this).apply {
+        text = t; textSize = 15f; setTypeface(typeface, Typeface.BOLD); setTextColor(Color.parseColor("#F2C14E"))
+        layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(18) }
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        org.opencv.android.OpenCVLoader.initLocal()
+        Log.file = File(filesDir, "registro.txt")
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 9)
+
+        val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20)) }
+        col.addView(TextView(this).apply {
+            text = "Bot AoE Mobile"; textSize = 26f; setTypeface(typeface, Typeface.BOLD)
+            setTextColor(Color.parseColor("#F2C14E")); gravity = Gravity.CENTER
+        })
+        versoes = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#B0BEC5")); gravity = Gravity.CENTER }
+        col.addView(versoes)
+        status = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
+        col.addView(status)
+
+        col.addView(botao("▶  INICIAR O BOT", "#2E7D32") { iniciar() })
+        col.addView(botao("■  PARAR O BOT", "#C62828") { BotService.instance?.pararBot(); msg("Bot parado") })
+
+        col.addView(titulo("Atualizações"))
+        col.addView(botao("⟳  Atualizar o bot (script do GitHub)") { emSegundoPlano { Updater.atualizarBot(this) } })
+        col.addView(botao("⬇  Atualizar o app (APK)") { emSegundoPlano { Updater.atualizarApp(this) } })
+        col.addView(botao("📂  Importar script (.js do tablet)") {
+            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, REQ_IMPORTAR)
+        })
+
+        col.addView(titulo("Permissões"))
+        permAcc = botao("Acessibilidade") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        permSob = botao("Exibir sobre outros apps") {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        permBat = botao("Bateria sem restrições") {
+            try { startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
+            catch (_: Exception) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
+        }
+        permArq = botao("Acesso a arquivos (prints dos erros em Download)") {
+            if (Build.VERSION.SDK_INT >= 30) startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+        }
+        col.addView(permAcc); col.addView(permSob); col.addView(permBat); col.addView(permArq)
+        col.addView(botao("Configurações do app (início automático)") {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        })
+
+        col.addView(titulo("Registro"))
+        registro = TextView(this).apply {
+            textSize = 11f; setTextColor(Color.parseColor("#CFD8DC")); typeface = Typeface.MONOSPACE
+            setBackgroundColor(Color.parseColor("#11181F")); setPadding(dp(8), dp(8), dp(8), dp(8)); setTextIsSelectable(true)
+        }
+        col.addView(registro)
+
+        setContentView(ScrollView(this).apply { setBackgroundColor(Color.parseColor("#1E2A38")); addView(col) })
+        Log.listener = { runOnUiThread { registro.text = Log.text().lines().takeLast(120).joinToString("\n") } }
+    }
+
+    override fun onResume() { super.onResume(); atualizarTela() }
+
+    private fun ok(b: Boolean) = if (b) "✔ " else "✖ "
+    private fun atualizarTela() {
+        val acc = TapService.instance != null
+        val sob = Settings.canDrawOverlays(this)
+        val bat = (getSystemService(POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        val arq = Build.VERSION.SDK_INT < 30 || Environment.isExternalStorageManager()
+        permAcc.text = ok(acc) + "Acessibilidade"
+        permSob.text = ok(sob) + "Exibir sobre outros apps"
+        permBat.text = ok(bat) + "Bateria sem restrições"
+        permArq.text = ok(arq) + "Acesso a arquivos (prints dos erros em Download)"
+        versoes.text = "App ${BuildConfig.VERSION_NAME}  •  Bot ${Updater.versaoBot(this)}"
+        status.text = when {
+            BotService.instance?.runtime?.ativo == true -> "Bot rodando. Use a bolinha AoE por cima do jogo."
+            !acc -> "Ligue a Acessibilidade para começar"
+            !sob -> "Libere 'Exibir sobre outros apps'"
+            else -> "Pronto. Toque em INICIAR O BOT."
+        }
+        registro.text = Log.text().lines().takeLast(120).joinToString("\n")
+    }
+
+    private fun msg(m: String) { runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); Log.i(m); atualizarTela() } }
+    private fun emSegundoPlano(f: () -> String) {
+        Thread { try { msg(f()) } catch (e: Exception) { msg("Erro: ${e.message}") } }.start()
+    }
+
+    private fun iniciar() {
+        if (TapService.instance == null) { msg("Ligue a Acessibilidade do Bot AoE primeiro"); startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return }
+        if (!Settings.canDrawOverlays(this)) { msg("Libere 'Exibir sobre outros apps' primeiro"); permSob.performClick(); return }
+        val svc = BotService.instance
+        if (svc != null && svc.temCaptura()) { svc.iniciarBot(); moveTaskToBack(true); return }
+        val mpm = getSystemService(MediaProjectionManager::class.java)
+        startActivityForResult(mpm.createScreenCaptureIntent(), REQ_CAPTURA)
+    }
+
+    @Deprecated("API antiga, mas simples")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req == REQ_CAPTURA) {
+            if (res != RESULT_OK || data == null) { msg("Sem a captura de tela o bot não enxerga o jogo"); return }
+            val i = Intent(this, BotService::class.java).putExtra("code", res).putExtra("data", data).putExtra("rodar", true)
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i) else startService(i)
+            moveTaskToBack(true)
+        } else if (req == REQ_IMPORTAR && res == RESULT_OK && data?.data != null) {
+            try {
+                val txt = contentResolver.openInputStream(data.data!!)!!.bufferedReader().readText()
+                if (txt.length < 100) throw Exception("arquivo muito pequeno")
+                Updater.arqBot(this).writeText(txt)
+                Updater.arqVer(this).writeText("importado " + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()))
+                msg("Script importado. Pare e inicie o bot para usar.")
+            } catch (e: Exception) { msg("Não consegui importar: ${e.message}") }
+        }
+    }
+}
