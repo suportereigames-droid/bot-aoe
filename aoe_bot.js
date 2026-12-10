@@ -20,7 +20,7 @@ try {
 var store = storages.create("aoe_bot_cfg");
 var PADRAO = {
   tribos: true, energiaMin: 50, intervalo: 20, intervaloFarm: 20,
-  farmar: false, madeira: 1, pedra: 1, ouro: 1, alimento: 1,   // nº de tropas em cada recurso (total até 4)
+  farmar: false, restMin: 3, madeira: 1, pedra: 1, ouro: 1, alimento: 1,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, energiaMax: 100,
@@ -123,6 +123,12 @@ var painel = floaty.rawWindow(
             <button id="fMenos" text="−" w="44" h="40"/>
             <text id="fVal" w="56" gravity="center" textSize="14sp" textStyle="bold"/>
             <button id="fMais" text="+" w="44" h="40"/>
+          </horizontal>
+          <horizontal gravity="center_vertical">
+            <text text="Só coletar onde restam pelo menos" textSize="13sp" layout_weight="1"/>
+            <button id="rmMenos" text="−" w="44" h="40"/>
+            <text id="rmVal" w="56" gravity="center" textSize="14sp" textStyle="bold"/>
+            <button id="rmMais" text="+" w="44" h="40"/>
           </horizontal>
           <text id="tropasLivres" textSize="12sp" textColor="#777777"/>
           <horizontal gravity="center_vertical">
@@ -265,6 +271,7 @@ function mostrarCfg() {
     painel.eVal.setText(CFG.energiaMin + "%");
     painel.iVal.setText(CFG.intervalo + " min");
     painel.fVal.setText(CFG.intervaloFarm + " min");
+    painel.rmVal.setText(CFG.restMin ? CFG.restMin + " Mi" : "tanto faz");
     painel.comicios.setChecked(CFG.comicios);
     painel.nVal.setText("Nv." + CFG.comNivelMin + "+");
     painel.cVal.setText(CFG.vigiaSeg + " s");
@@ -348,6 +355,8 @@ ui.run(function () {
   painel.eMais.click(function () { ajusta("energiaMin", 5, 5, 100); });
   painel.iMenos.click(function () { ajusta("intervalo", -5, 5, 240); });
   painel.iMais.click(function () { ajusta("intervalo", 5, 5, 240); });
+  painel.rmMenos.click(function () { ajusta("restMin", -1, 0, 10); });
+  painel.rmMais.click(function () { ajusta("restMin", 1, 0, 10); });
   painel.fMenos.click(function () { ajusta("intervaloFarm", -5, 5, 240); });
   painel.fMais.click(function () { ajusta("intervaloFarm", 5, 5, 240); });
   painel.nMenos.click(function () { ajusta("comNivelMin", -1, 1, 30); });
@@ -915,26 +924,51 @@ function fecharTropas() {
 }
 
 // Manda a tropa t coletar o recurso r. Devolve "ok", "ocupada" ou "falhou: ..."
-function enviarTropa(t, r, est) {
-  var lupa = irProMapa();
-  if (!lupa) return "falhou: sem lupa";
-  var ab = abrirBusca(lupa);
-  if (ab) return ab;
-
-  log("Farm: aba " + r);
-  toca(real(ABA[r]));
-  espera(1000, 1600);
-  var img = tela(), bus = achaEmImg(img, "bus", [0, 450, 1000, 180]);
+// Quanto ainda tem no ponto de coleta ("Restante" no painel que abre depois do BUSCAR)
+function lerRestante() {
+  var img = tela(), t = lerTexto(img, [420, 480, 160, 34], 3);
   img.recycle();
-  if (!bus || bus[0] > 600) return "falhou: não abriu a aba " + r;   // (o BUSCAR das tribos fica mais à direita)
-  toca(real(bus));
-  espera(2500, 3500);
-
-  var col = esperaAchar("col", 8);
-  if (!col) return "falhou: não achei o botão COLETAR (" + r + ")";
+  var d = String(t || "").replace(/[Oo]/g, "0").replace(/[^\d]/g, "");
+  var n = d ? parseInt(d, 10) : null;
+  console.log("Restante lido: '" + t + "' -> " + n);
+  return n;
+}
+// Lupa → aba do recurso → BUSCAR, até achar um ponto com pelo menos o mínimo configurado
+function buscarPonto(r) {
+  var minimo = CFG.restMin * 1000000;
+  for (var tent = 0; tent < 5; tent++) {
+    var lupa = irProMapa();
+    if (!lupa) return { erro: "falhou: sem lupa" };
+    var ab = abrirBusca(lupa);
+    if (ab) return { erro: ab };
+    log("Farm: aba " + r + (tent ? " (busca " + (tent + 1) + ")" : ""));
+    toca(real(ABA[r]));
+    espera(1000, 1600);
+    var img = tela(), bus = achaEmImg(img, "bus", [0, 450, 1000, 180]);
+    img.recycle();
+    if (!bus || bus[0] > 600) return { erro: "falhou: não abriu a aba " + r };   // (o BUSCAR das tribos fica mais à direita)
+    toca(real(bus));
+    espera(2500, 3500);
+    var col = esperaAchar("col", 8);
+    if (!col) return { erro: "falhou: não achei o botão COLETAR (" + r + ")" };
+    var resta = lerRestante();
+    if (resta === null || resta >= minimo || !minimo) return { col: col };   // sem leitura: segue (não trava o farm)
+    log("Farm: " + r + " com só " + Math.round(resta / 1000) + " mil, buscando outro (mínimo " + CFG.restMin + " Mi)");
+  }
+  return { erro: "nenhum ponto de " + r + " com " + CFG.restMin + " Mi ou mais por perto (5 buscas)" };
+}
+function enviarTropa(t, r, est) {
+  var achado = buscarPonto(r);
+  if (achado.erro) return achado.erro;
+  var col = achado.col;
   toca(col);
   espera(1500, 2500);
-  if (!esperaAchar("mob", 6)) return "falhou: a tela de escolher tropa não abriu";
+  var abriu = esperaAchar("mob", 6);
+  if (!abriu) {   // o toque no COLETAR às vezes não pega (o painel ainda estava abrindo): toca de novo
+    var col2 = acha("col");
+    if (col2) { log("Farm: o COLETAR não respondeu, tocando de novo"); toca(col2); espera(1500, 2500); abriu = esperaAchar("mob", 6); }
+  }
+  if (!abriu) return "falhou: a tela de escolher tropa não abriu";
 
   if (!est.lido) {
     var e = lerEstados();
