@@ -908,6 +908,8 @@ function rolarCards(praEsquerda) {
 // Lê o estado das tropas 2 a 5 (na tela de escolher tropa). Deixa os cards rolados para a esquerda.
 function lerEstados() {
   var est = {};
+  // O jogo lembra a lista rolada da última vez: volta para o começo (2 vezes, para garantir) antes de ler 2 e 3
+  rolarCards(false); rolarCards(false);
   var img = tela();
   est[2] = estadoCard(img, TROPA[2]);
   est[3] = estadoCard(img, TROPA[3]);
@@ -992,7 +994,7 @@ function enviarTropa(t, r, est) {
   // Posição do card da tropa t
   var centro;
   if (t <= 3) {
-    rolarCards(false);
+    rolarCards(false); rolarCards(false);
     centro = TROPA[t];
   } else {
     rolarCards(true);
@@ -1001,6 +1003,10 @@ function enviarTropa(t, r, est) {
     if (!c || c[t][0] > 1000) { fecharTropas(); return "falhou: não achei o card da tropa " + t; }
     centro = c[t];
   }
+  // Confere de novo o card antes de tocar: se tiver mãozinha/pezinhos (ocupada), não manda
+  var imc = tela(), agora = estadoCard(imc, centro);
+  imc.recycle();
+  if (agora != "livre") { est[t] = "ocupado"; fecharTropas(); return "ocupada"; }
   log("Farm: mandando tropa " + t + " para " + r);
   toca(real(centro));
   espera(800, 1300);
