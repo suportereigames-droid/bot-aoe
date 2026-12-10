@@ -25,13 +25,22 @@ var PADRAO = {
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, energiaMax: 100,
   treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
-  prints: true, teste: false, heroi1: "Josephine"
+  prints: true, teste: false,
+  tropa1: "", tropa2: "", tropa3: "", tropa4: "", tropa5: ""   // herói principal de cada tropa (sem padrão: você escolhe)
 };
 // Rostos dos heróis (como aparecem na coluna da direita do mapa). Para trocar o herói da tropa 1:
 // manda o print do herói e o nome, e entra mais um aqui; depois é só escolher no pop-up (Comícios ▾).
 var HEROIS = {
-  Josephine: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAiABwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9Gf2XLf4f+C73Wdc1W4EmvWWm+Zb3Mx3G0hfKBxnpubgEdApxXyh+3T4z8XaLbzP4u+MkkFjezPPa+G9HiU3MyN0edyMb2xnJ3EA4BUYLedeKP2ude8V/tC+LfB3hHVFj0i2uW05RFbIDdLbnau9wvmOgwzbQeSTjHNee6z4r1f4h+I9S8XeJtLtr21tmkle6cSeZOy4ABAk2BScDAXjOBX59hcKsLhYU5xvbW/mz6+MZ1ajqRla/5C/svfEDxD4t13Uvh54n8QXOl20dnJdaLrgkc3FpeJ80WZCcFCwCkYOc9q/R3/gnHruj/ET9mi11Xx94+u5dTtdXurWcSwxyCPaVbarOd23588gck18e/Aj4Ix6t4R+3a5cXVq9/KJLmKzHlmRvRmHIQdFUEDA719X/C39lfRIPCcaeHfEN7DCZCZVitNw8wqpOSTknGBn2qJU37TnUbp9D16mCjWw/K5Watqfnj8G/Di6CLnTtQ8BXTX8+v6k17rqygCKOUq6LKCCSCS4B6DB55rW+M2h+NPCXhldB+F2gR3l1eCGZrYvsCxqWIkYhCTk9B364r6J/aH/Z0u9Lmbxa3iK60m3W0uE8RWNnpjyTJ5CKxbj5WV16ZI5PGTnHm/hPxRY+P9TvPGmhxyJbR7bVI58bwycNuxxkcDjj09a9KovYpJq6Zng508WotKzjo2V/2N9Q/aB8W63b+HvGbyJPessNtEr5iMjKDgEorcE7T1GRxW5D+01/wVZ8NarqvhvwL4QtNP0qw1WaC0jv1iSSQLj5yDbuevHLfw10XgP4jReA/ij4f1dbzT5DFfRgW8upxQBW3DJffzjufT8K++rb41fDe3EkvinW9KgnuJnliK3KFZIyxCsCPvDgjPfbQnSqVLRjd9ux2Y+c8JSjKfwvrpq/nofBH/BU93T4saZGjkLcWzm4UHiUhRjd/exk4zXj3wZd4PFepWkDFIjEjmJDhS2E5x0zyefeiiliv4FP+uh52VfFP0RU+KPhnw3N4/wBIu5vD9i8st1F5krWiFn+YdTjJr1n4neIdf0fxrdaXpGuXlrawRwrBbW1y6Rxr5SHCqpAA57UUVvlP++S9P8j3ON/+Sfwvqf/Z"
+  "Guan Yu": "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",
+  "Joana D'Arc": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAiABwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4l/a0+Keu/E3xheeMtb1EXVyCscrp0L98Y4xxjjsBXl+ixz6rZwfbb5lJc/Lnpxn8O1OguW1y0eyE7XF7fzoLa2iB91AJxwOn1r1r4CfBLwjey3+gfFzxK2mSaoFgsJDZyDyHB4fLKAeSO/5VjXrwoK7OvC4OriJ2jsc74V8MXjBBLen7PMHDN3CjkH9K+4P2f/2tfiL8K/hDovgTwJ8ULu1sbC3KGBlRwr7iTtz0GMceuT3ry+9/YHsvh7DZ678R/jjpukaGqTJNdPE5eXKnZ5aLuLHJ6dwK8b8Z/D74meAPEE+leB5r7XdGnY3GmaobGSDz4SSoOxuV5Q1xxx8amsJHpVMtq0VacThP2UbHwl4j+N1noXiviCeIxRMrFTknBIPY46fWv0G8Cf8ABOn4C+CA/jy61W8uFwGga5uXMgIJP3t3JPc98Cvzl1T4YfF/4AfEK11Lxp8PdZ0lrSbzo7qS0YRqgON2/BUjj16V+i3w1/aJ0DUvg7FqGqWFxrcL2Y82KzlVGBI5PzMNuPXOa87H1pTSqUZXi9ND3MhVF03RnH3k7r5n0V42/YL+F37T/wAFdFGvX11bXNnepFbILhhHcIYdx3AEZPynk9QTXi37XvhD9mz9iXxb4a+DUeoSI8vhCHUp45Lh5AjzXV0CE3E7E+ThBwAa9W/4J/fFDwr4isJ/Cen/AA/8TWRhvEuJNc1PxVFfW+n24R871EzMi43fNg4zgmvkH9uv4G/F/wDbq/ag8TfHdbzTdG0Q3C6T4U07Vd5nXTbNRAkrBMhfOkSacL1Hnc1xYerCjH99NRR2ZxCdCappe+/yOw/bX1XVE+GviGxTUrgQvpUoaETNtI2twRnFeG/8E45priS/sZ5meBJRshdiUXnsDwKKK87KP+RP8zih/wAjNeh+mWmWtroP7LXii90O2jspp7zT4p5bRBG0iM/KsVwSD3B4NeA62iDUHUIMADAx7UUV5ec/8uvRnqR/3ir6r8j/2Q==",
+  "Júlio César": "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",
+  "Henrique V": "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",
+  "Josephine": "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAiABwDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD9Gf2XLf4f+C73Wdc1W4EmvWWm+Zb3Mx3G0hfKBxnpubgEdApxXyh+3T4z8XaLbzP4u+MkkFjezPPa+G9HiU3MyN0edyMb2xnJ3EA4BUYLedeKP2ude8V/tC+LfB3hHVFj0i2uW05RFbIDdLbnau9wvmOgwzbQeSTjHNee6z4r1f4h+I9S8XeJtLtr21tmkle6cSeZOy4ABAk2BScDAXjOBX59hcKsLhYU5xvbW/mz6+MZ1ajqRla/5C/svfEDxD4t13Uvh54n8QXOl20dnJdaLrgkc3FpeJ80WZCcFCwCkYOc9q/R3/gnHruj/ET9mi11Xx94+u5dTtdXurWcSwxyCPaVbarOd23588gck18e/Aj4Ix6t4R+3a5cXVq9/KJLmKzHlmRvRmHIQdFUEDA719X/C39lfRIPCcaeHfEN7DCZCZVitNw8wqpOSTknGBn2qJU37TnUbp9D16mCjWw/K5Watqfnj8G/Di6CLnTtQ8BXTX8+v6k17rqygCKOUq6LKCCSCS4B6DB55rW+M2h+NPCXhldB+F2gR3l1eCGZrYvsCxqWIkYhCTk9B364r6J/aH/Z0u9Lmbxa3iK60m3W0uE8RWNnpjyTJ5CKxbj5WV16ZI5PGTnHm/hPxRY+P9TvPGmhxyJbR7bVI58bwycNuxxkcDjj09a9KovYpJq6Zng508WotKzjo2V/2N9Q/aB8W63b+HvGbyJPessNtEr5iMjKDgEorcE7T1GRxW5D+01/wVZ8NarqvhvwL4QtNP0qw1WaC0jv1iSSQLj5yDbuevHLfw10XgP4jReA/ij4f1dbzT5DFfRgW8upxQBW3DJffzjufT8K++rb41fDe3EkvinW9KgnuJnliK3KFZIyxCsCPvDgjPfbQnSqVLRjd9ux2Y+c8JSjKfwvrpq/nofBH/BU93T4saZGjkLcWzm4UHiUhRjd/exk4zXj3wZd4PFepWkDFIjEjmJDhS2E5x0zyefeiiliv4FP+uh52VfFP0RU+KPhnw3N4/wBIu5vD9i8st1F5krWiFn+YdTjJr1n4neIdf0fxrdaXpGuXlrawRwrBbW1y6Rxr5SHCqpAA57UUVvlP++S9P8j3ON/+Sfwvqf/Z"
 };
+function heroiDaTropa(t) { var n = CFG["tropa" + t]; return n && HEROIS[n] ? n : ""; }
+function tropaDoHeroi(n) { for (var t = 1; t <= 5; t++) if (CFG["tropa" + t] == n) return t; return 0; }
+// Tropas de farm sem herói escolhido (a coluna da direita não tem como saber quem é quem)
+function farmSemHeroi() { var d = divisaoTropas(), f = []; for (var t in d) if (!heroiDaTropa(t)) f.push(t); return f; }
 function lerCfg() {
   var c = {};
   for (var k in PADRAO) c[k] = store.get(k, PADRAO[k]);
@@ -90,10 +99,6 @@ var painel = floaty.rawWindow(
             <button id="cMenos" text="−" w="44" h="40"/>
             <text id="cVal" w="56" gravity="center" textSize="14sp" textStyle="bold"/>
             <button id="cMais" text="+" w="44" h="40"/>
-          </horizontal>
-          <horizontal gravity="center_vertical">
-            <text text="Herói da tropa 1" textSize="13sp" layout_weight="1"/>
-            <button id="h1Btn" w="150" h="40" textSize="13sp"/>
           </horizontal>
           <horizontal gravity="center_vertical">
             <text text="Tropa 1 fica no comício (tribos esperam)" textSize="13sp" layout_weight="1"/>
@@ -206,6 +211,19 @@ var painel = floaty.rawWindow(
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
+          <text text="Configurar tropas (heróis)" textSize="15sp" textStyle="bold" textColor="#444444" layout_weight="1"/>
+          <button id="tropasSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
+        </horizontal>
+        <vertical id="tropasCfg" visibility="gone" padding="10 0 0 6" bg="#10000000">
+          <text text="Herói principal de cada tropa. O bot reconhece o rosto na coluna da direita para saber qual tropa está livre. Toque para trocar. Herói novo: mande o rosto e o nome para cadastrar." textSize="11sp" textColor="#777777"/>
+          <horizontal gravity="center_vertical"><text text="Tropa 1 (comícios/tribos)" textSize="13sp" layout_weight="1"/><button id="hT1" w="170" h="40" textSize="12sp"/></horizontal>
+          <horizontal gravity="center_vertical"><text text="Tropa 2" textSize="13sp" layout_weight="1"/><button id="hT2" w="170" h="40" textSize="12sp"/></horizontal>
+          <horizontal gravity="center_vertical"><text text="Tropa 3" textSize="13sp" layout_weight="1"/><button id="hT3" w="170" h="40" textSize="12sp"/></horizontal>
+          <horizontal gravity="center_vertical"><text text="Tropa 4" textSize="13sp" layout_weight="1"/><button id="hT4" w="170" h="40" textSize="12sp"/></horizontal>
+          <horizontal gravity="center_vertical"><text text="Tropa 5" textSize="13sp" layout_weight="1"/><button id="hT5" w="170" h="40" textSize="12sp"/></horizontal>
+        </vertical>
+
+        <horizontal gravity="center_vertical" marginTop="4">
           <text text="Opções gerais" textSize="15sp" textStyle="bold" textColor="#444444" layout_weight="1"/>
           <button id="geraisSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
@@ -286,7 +304,7 @@ function mostrarCfg() {
     painel.cVal.setText(CFG.vigiaSeg + " s");
     painel.dVal.setText(CFG.distMax + " km");
     painel.tVal.setText(CFG.tempoCom + " min");
-    painel.h1Btn.setText(CFG.heroi1 + " ⟳");
+    for (var tq = 1; tq <= 5; tq++) painel["hT" + tq].setText((CFG["tropa" + tq] || "— escolher —") + "  ⟳");
     painel.farmar.setChecked(CFG.farmar);
     painel.farmar.setText("Farmar recursos (" + totalFarm() + (totalFarm() == 1 ? " tropa)" : " tropas)"));
     RECURSOS.forEach(function (r) { painel[r + "V"].setText(String(CFG[r])); });
@@ -335,7 +353,7 @@ function ajusta(campo, passo, min, max) {
 var rodando = false, botThread = null;
 
 // Menu sanfona: só uma seção aberta por vez
-var SECOES = ["comicios", "tribos", "farmar", "construir", "treinar", "explorar", "gerais"];
+var SECOES = ["comicios", "tribos", "farmar", "construir", "treinar", "explorar", "tropas", "gerais"];
 var secaoAberta = null;
 function abrirSecao(nome) {
   secaoAberta = (secaoAberta == nome) ? null : nome;
@@ -382,9 +400,16 @@ ui.run(function () {
   painel.cMenos.click(function () { ajusta("vigiaSeg", -1, 1, 60); });
   painel.cMais.click(function () { ajusta("vigiaSeg", 1, 1, 60); });
   painel.tMenos.click(function () { ajusta("tempoCom", -1, 1, 30); });
-  painel.h1Btn.click(function () {   // passa para o próximo herói da lista
-    var nomes = Object.keys(HEROIS), i = nomes.indexOf(CFG.heroi1);
-    CFG.heroi1 = nomes[(i + 1) % nomes.length]; store.put("heroi1", CFG.heroi1); heroi1Img = null; mostrarCfg();
+  // Tropas: cada toque passa para o próximo herói que não está em outra tropa (e "— escolher —" para limpar)
+  [1, 2, 3, 4, 5].forEach(function (tq) {
+    painel["hT" + tq].click(function () {
+      var nomes = [""].concat(Object.keys(HEROIS)), atual = nomes.indexOf(CFG["tropa" + tq]);
+      for (var k = 1; k <= nomes.length; k++) {
+        var n = nomes[(atual + k) % nomes.length];
+        if (n === "" || !tropaDoHeroi(n)) { CFG["tropa" + tq] = n; break; }
+      }
+      store.put("tropa" + tq, CFG["tropa" + tq]); imgsHerois = {}; mostrarCfg();
+    });
   });
   painel.tMais.click(function () { ajusta("tempoCom", 1, 1, 30); });
   RECURSOS.forEach(function (r) {
@@ -394,6 +419,7 @@ ui.run(function () {
     });
     painel[r + "P"].click(function () {
       if (totalFarm() >= TROPAS_FARM) { toast("Já usou as " + TROPAS_FARM + " tropas de farm"); return; }
+      if (!heroiDaTropa(totalFarm() + 2)) { toast("Escolha primeiro o herói da tropa " + (totalFarm() + 2) + " em Configurar tropas"); return; }
       ajusta(r, 1, 0, 4);
     });
   });
@@ -421,6 +447,8 @@ ui.run(function () {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
     if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca) { toast("Marque pelo menos uma função"); return; }
+    if (CFG.farmar && farmSemHeroi().length) { toast("Farm: escolha os heróis das tropas " + farmSemHeroi().join(", ") + " em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
+    if ((CFG.comicios || CFG.tribos) && !heroiDaTropa(1)) { toast("Escolha o herói da tropa 1 em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     rodando = true;
     atualizarBolha();
     minimizar();
@@ -921,34 +949,60 @@ function contaNaColuna(img, nome) {
 // ---- Coluna de heróis da direita, linha por linha (até 5 heróis fora do castelo) ----
 // Cada linha tem a barrinha cinza embaixo do rosto. Herói no castelo NÃO aparece na coluna.
 // Devolve as linhas com: t1 (é o herói da tropa 1?), e o ícone: mao, tenda, volta, horn.
-var heroi1Img = null;
-function imgHeroi1() {
-  if (!heroi1Img && HEROIS[CFG.heroi1]) heroi1Img = images.fromBase64(HEROIS[CFG.heroi1]);
-  return heroi1Img;
+var imgsHerois = {};
+function imgHeroi(n) {
+  if (!imgsHerois[n] && HEROIS[n]) imgsHerois[n] = images.fromBase64(HEROIS[n]);
+  return imgsHerois[n];
 }
+// Linha por linha da coluna: qual herói é (pelo rosto) e qual o ícone dele
 function colunaHerois(img) {
-  var linhas = [], h1 = imgHeroi1();
+  var linhas = [], conf = [];
+  for (var t = 1; t <= 5; t++) if (heroiDaTropa(t)) conf.push({ t: t, n: heroiDaTropa(t) });
   for (var k = 0; k < 5; k++) {
     var yb = Math.round(245 + 95.3 * k);
     if (!achaEmImg(img, "barra", [1300, yb - 20, 140, 40])) continue;
     var yf = yb - 45, reg = [1330, yf - 45, 110, 60];
-    var l = { y: yf, t1: false, mao: !!achaEmImg(img, "handp", reg), tenda: !!achaEmImg(img, "tentp", reg),
+    var l = { y: yf, tropa: 0, nome: "", mao: !!achaEmImg(img, "handp", reg), tenda: !!achaEmImg(img, "tentp", reg),
       volta: !!achaEmImg(img, "volta1", reg), horn: !!achaEmImg(img, "hornp", reg) };
-    if (h1) { T.heroi = h1; l.t1 = !!achaEmImg(img, "heroi", [1330, yf - 32, 90, 64]); }
+    for (var c = 0; c < conf.length && !l.tropa; c++) {
+      T.heroi = imgHeroi(conf[c].n);
+      if (achaEmImg(img, "heroi", [1330, yf - 32, 90, 64])) { l.tropa = conf[c].t; l.nome = conf[c].n; }
+    }
+    l.t1 = l.tropa == 1;
     linhas.push(l);
   }
   return linhas;
 }
-// Resumo da coluna para o farm: quantas tropas de farm estão fora, coletando, com barraquinha.
-// Se a tropa de farm não aparece na coluna, ela está no castelo (livre).
+function iconeTxt(l) { return l.mao ? "coletando" : l.tenda ? "parada" : l.volta ? "voltando" : l.horn ? "no comício" : "andando/ocupada"; }
+// Farm pela coluna: cada tropa de farm é achada pelo rosto do herói.
+// Fora da coluna = no castelo (livre). Barraquinha = parada (livre). Mãozinha, setinha (voltando com recurso),
+// pezinhos etc. = ocupada. Devolve também a lista de tropas livres para abrir direto o recurso de cada uma.
+var ULTIMA_COLUNA = null;
 function farmNaColuna(img) {
   var ls = colunaHerois(img);
   if (!ls.length) return null;                       // não deu para ler a coluna: usa o jeito antigo
-  var t1 = ls.filter(function (l) { return l.t1; })[0] || null;
-  var f = ls.filter(function (l) { return !l.t1; });
-  var r = { fora: f.length, coletando: f.filter(function (l) { return l.mao; }).length,
-    tenda: f.filter(function (l) { return l.tenda; }).length, t1: t1, linhas: ls.length };
-  r.livre = r.coletando < totalFarm() && (r.tenda > 0 || r.fora < totalFarm());
+  var d = divisaoTropas(), r = { livres: [], estados: {}, coletando: 0, tenda: 0, fora: 0, t1: null, linhas: ls.length };
+  ls.forEach(function (l) { if (l.t1) r.t1 = l; });
+  if (farmSemHeroi().length) {                       // falta herói em alguma tropa de farm: conta do jeito simples
+    var f = ls.filter(function (l) { return !l.t1; });
+    r.fora = f.length; r.coletando = f.filter(function (l) { return l.mao; }).length; r.tenda = f.filter(function (l) { return l.tenda; }).length;
+    r.livre = r.coletando < totalFarm() && (r.tenda > 0 || r.fora < totalFarm());
+    r.livres = null;
+    return r;
+  }
+  // Linha com rosto que não reconheci (algo na frente do rosto, ex.: nome de jogador): pode ser uma tropa de farm
+  var semRosto = ls.filter(function (l) { return !l.tropa; }).length;
+  for (var t in d) {
+    var l = null;
+    for (var q = 0; q < ls.length; q++) if (ls[q].tropa == t) l = ls[q];
+    if (!l && semRosto > 0) { semRosto--; r.estados[t] = "não reconheci o rosto (conto como ocupada)"; continue; }
+    if (!l) { r.estados[t] = "no castelo"; r.livres.push(Number(t)); continue; }
+    r.fora++;
+    if (l.mao) r.coletando++;
+    if (l.tenda) { r.tenda++; r.livres.push(Number(t)); }
+    r.estados[t] = iconeTxt(l);
+  }
+  r.livre = r.livres.length > 0;
   return r;
 }
 
@@ -959,11 +1013,16 @@ function temHeroiLivreNaTela() {
   // Jeito novo: lê a coluna linha por linha e separa o herói da tropa 1 (não conta ela)
   for (var v1 = 0; v1 < 2; v1++) {
     if (v1) sleep(1500);
+    ULTIMA_COLUNA = null;
     var im1 = tela(), fc = farmNaColuna(im1);
     im1.recycle();
     if (!fc) continue;
-    console.log("Coluna: " + fc.fora + " tropa(s) de farm fora, " + fc.coletando + " coletando, " + fc.tenda + " com barraquinha" +
-      (fc.t1 ? " (tropa 1 " + CFG.heroi1 + " na coluna)" : "") + " → " + (fc.livre ? "tem tropa livre" : "nenhuma livre"));
+    ULTIMA_COLUNA = fc;
+    if (fc.livres) {
+      var lst = [];
+      for (var tt in fc.estados) lst.push(tt + " " + heroiDaTropa(tt) + ": " + fc.estados[tt]);
+      console.log("Coluna: " + lst.join(" | ") + " → " + (fc.livre ? "livre(s): " + fc.livres.join(", ") : "nenhuma livre"));
+    } else console.log("Coluna: " + fc.fora + " tropa(s) de farm fora, " + fc.coletando + " coletando, " + fc.tenda + " com barraquinha → " + (fc.livre ? "tem tropa livre" : "nenhuma livre"));
     if (fc.livre || v1 == 1) return fc.livre;
   }
   // Lê duas vezes (a coluna demora um pouco para aparecer inteira depois de ir para o mapa)
@@ -1125,9 +1184,10 @@ function enviarTropa(t, r, est) {
     est.lido = true;
   }
   if (est[t] != "livre") {
-    // Essa tropa está ocupada, mas a tela já está aberta: usa outra tropa livre para este mesmo ponto
-    var outra = null;
-    for (var q = 2; q <= 5 && !outra; q++) if (est[q] == "livre") outra = q;
+    // Essa tropa está ocupada. Só usa outra tropa livre neste ponto se ela for do MESMO recurso
+    // (cada tropa tem o seu recurso: 2=alimento, 3=madeira...). Senão fecha e cada uma vai no seu.
+    var dv = divisaoTropas(), outra = null;
+    for (var q = 2; q <= 5 && !outra; q++) if (est[q] == "livre" && dv[q] == r) outra = q;
     if (!outra) { fecharTropas(); return "ocupada"; }
     t = outra;
   }
@@ -1187,18 +1247,21 @@ function farm() {
   if (!tropas.length) return "nenhuma tropa marcada para farmar";
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
+  if (farmSemHeroi().length) return "configure os heróis das tropas " + farmSemHeroi().join(", ") + " (Configurar tropas)";
   if (!temHeroiLivreNaTela()) return "tropas de farm já coletando ou ocupadas (tela principal)";
+  // Pela coluna já sabe quais tropas estão livres: vai direto nelas (e no recurso de cada uma)
+  if (ULTIMA_COLUNA && ULTIMA_COLUNA.livres && ULTIMA_COLUNA.livres.length) tropas = ULTIMA_COLUNA.livres.map(String);
   fecharLista();   // a lista de comícios fica aberta para vigiar; fecha antes de farmar
 
-  // Cada tropa livre pega o próximo recurso da lista (a ordem da coluna muda, então não prende tropa a recurso).
-  // Se um recurso não tiver ponto bom por perto, tenta o próximo com a mesma tropa.
+  // Cada tropa vai no SEU recurso (configuração: alimento, madeira, pedra, ouro, nessa ordem a partir da tropa 2).
+  // Só se o recurso dela não tiver ponto bom por perto ela tenta outro.
   var plano = tropas.map(function (k) { return d[k]; });
-  var est = { lido: false }, enviadas = [], avisos = [], semPonto = {}, ip = 0;
+  var est = { lido: false }, enviadas = [], avisos = [], semPonto = {};
   for (var i = 0; i < tropas.length; i++) {
     var t = Number(tropas[i]);
     if (est.lido && est[t] != "livre") continue;
-    var r = null;
-    for (var k = 0; k < plano.length && !r; k++) { var c = plano[(ip + k) % plano.length]; if (!semPonto[c]) { r = c; ip = (ip + k + 1) % plano.length; } }
+    var r = semPonto[d[t]] ? null : d[t];
+    for (var k = 0; k < plano.length && !r; k++) if (!semPonto[plano[k]]) r = plano[k];   // o dela não tem ponto: outro
     if (!r) break;   // nenhum recurso com ponto bom agora
     var res = enviarTropa(t, r, est);
     if (res.indexOf("ok:") == 0) {
