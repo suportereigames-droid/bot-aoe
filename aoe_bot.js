@@ -24,7 +24,7 @@ var PADRAO = {
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 10, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, energiaMax: 100,
-  treinar: false, intervaloTreino: 10, usarItensT: false, treinarMenos: true,
+  treinar: false, intervaloTreino: 10, usarItensT: true, treinarMenos: false,
   prints: true, teste: false
 };
 function lerCfg() {
@@ -33,6 +33,11 @@ function lerCfg() {
   return c;
 }
 var CFG = lerCfg();
+// Treino: quantidade MÁXIMA (não diminui) e usa itens de recurso se tiver. Ajusta uma vez quem já tinha a versão antiga.
+if (!store.get("migTreino1", false)) {
+  CFG.treinarMenos = false; CFG.usarItensT = true;
+  store.put("treinarMenos", false); store.put("usarItensT", true); store.put("migTreino1", true);
+}
 var RECURSOS = ["madeira", "pedra", "ouro", "alimento"];
 var TROPAS_FARM = 4;   // 5 tropas no total: 1 para tribos, 4 para farmar
 RECURSOS.forEach(function (r) { CFG[r] = Number(CFG[r]) || 0; });   // (versões antigas salvavam true/false)
@@ -158,7 +163,7 @@ var painel = floaty.rawWindow(
             <text id="rVal" w="64" gravity="center" textSize="14sp" textStyle="bold"/>
             <button id="rMais" text="+" w="44" h="40"/>
           </horizontal>
-          <Switch id="treinarMenos" text="Sem recurso para tudo: treinar a quantidade que der" textSize="13sp"/>
+          <Switch id="treinarMenos" text="Sem recurso para tudo: treinar menos (desligado = espera juntar para o máximo)" textSize="13sp"/>
           <Switch id="usarItensT" text="Usar itens de recurso (Uso rápido) se der para completar" textSize="13sp"/>
         </vertical>
 
