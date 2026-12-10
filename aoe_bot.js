@@ -482,7 +482,37 @@ var ABA = { alimento: [443, 774], madeira: [713, 774], pedra: [982, 774], ouro: 
 var FECHAR_TROPAS = [1378, 386]; // X da tela de escolher tropa
 var ARCO = { cx: 60.9, cy: 47.5, r: 43.6, de: 40, ate: 138 };
 
-function log(m) { console.log(m); toast(m); status(m); }
+// O aviso do Android (toast) mostra só 2 linhas (~60 letras): na tela vai um RESUMO.
+// A mensagem inteira continua no Registro do app.
+var RESUMOS = [
+  [/acima do limite de (\d+) km.*?a (\d+) km/i, function (m) { return "Comício a " + m[2] + " km: acima do limite (" + m[1] + " km)"; }],
+  [/^(Erro: )?comício .*? a (\d+) km, acima do limite de (\d+) km.*/i, function (m) { return "Comício a " + m[2] + " km: acima do limite (" + m[3] + " km)"; }],
+  [/já está num comício/i, function () { return "Comícios: tropa 1 já está num comício"; }],
+  [/nenhum comício de ataque esperando/i, function () { return "Comícios: nenhum esperando"; }],
+  [/nenhum comício com nível (\d+)/i, function (m) { return "Comícios: nenhum Nv." + m[1] + "+ / Estandarte"; }],
+  [/não apareceu PARTICIPAR/i, function () { return "Comícios: tropa 1 já deve estar lá"; }],
+  [/tropa 1 foi para o comício (.*)/i, function (m) { return "Comício: tropa 1 foi (" + m[1] + ")"; }],
+  [/nenhum construtor livre/i, function () { return "Construção: construtores ocupados"; }],
+  [/primeiro a construção/i, function () { return "Treino: primeiro a construção"; }],
+  [/nenhuma fila de treino livre/i, function () { return "Treino: filas ocupadas"; }],
+  [/^(\w+): aguardando recursos/i, function (m) { return m[1] + ": esperando recursos"; }],
+  [/energia baixa \(mínimo (\d+)%\)/i, function (m) { return "Tribos: energia abaixo de " + m[1] + "%"; }],
+  [/sem energia \(espero ter (\d+)\)/i, function (m) { return "Exploração: sem energia (espera " + m[1] + ")"; }],
+  [/^Exploração: OK: fiz (\d+)/i, function (m) { return "Exploração: fiz " + m[1] + " missão(ões)"; }],
+  [/Energia insuficiente/i, function () { return "Exploração: energia insuficiente"; }],
+  [/^(\w[\wçãõ ]*): falhou: (.*)/i, function (m) { return m[1] + " falhou: " + m[2].replace(/\s*\(.*?\)/g, ""); }]
+];
+function resumir(m) {
+  m = String(m);
+  for (var i = 0; i < RESUMOS.length; i++) {
+    var r = RESUMOS[i][0].exec(m);
+    if (r) { m = RESUMOS[i][1](r); break; }
+  }
+  if (m.length > 60) m = m.replace(/\s*\([^)]*\)/g, "");   // tira as explicações entre parênteses
+  if (m.length > 60) m = m.substring(0, 58) + "…";
+  return m;
+}
+function log(m) { console.log(m); toast(resumir(m)); status(resumir(m)); }
 function parar() { if (!rodando) throw "parado pelo usuário"; }
 // sleep que respeita o botão PARAR
 function dorme(ms) {
