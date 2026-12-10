@@ -452,7 +452,7 @@ var T = {
   plus: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAmACYDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD88bZLaVMG3YuSQ28YA+lUJoDa3oRztBY4LGtCzu/3Bmi4YtjGep9KytTu7y7mLSfLgkYx0r35yaWm543KuU6Wy8PeJZtJOt23hzUZLBQTJfQ2UjQgDqd4GMDvzWXc2v2q4xaOV5++e9foF+zb8TGsf+CGXj/MuZtO1G+0tVzyfOkt8f8Ao5q/PSbVzZXIMKb1HRR2PPevmshzuvmlfF05w5fY1HBO972Sd9tNz1sxyungaVCUZ83tI82213YsJbSs7p9maXDnk0UDxBbyDLl0P93mivoednlWXY2/hRpnhPV/F+h2vje6NpotxrNtFq1x5uzy7dplEjZ/hwuTmvsT4h/s5/8ABFq1nJ039rDxJaMxOF04teKfri2P86+JFt2itkVpCenGOPrUcjRxnYo5B5HpXz2b5PisyxMKtPF1KSirWg1Z+bumetl2Oo4OhKFShGd3vK+n3M/S3wB8Nv2FNO/4Jw+PPCfhv9pHxFN8PLjxdDJrPiOTQZBcWlz+5xEsflgsp2p823vXjngf9nn/AIIuX862etftieLLlhgmO9tzZpz6k2o/nXTfAP4fzaj/AMENviXfhf3l5r91qMWQfuQPaj/2m9fnn5jSyblQEE9un5V8Lw5ktfMa+PhTx1WDhWabi46uy1emr/yPps2zGlgqeFnPDQlzU01e+iu9Fr0PRf2iPDHwh8M/HrxN4a+AOu/2p4QtLtF0O+e587zojFGSd+Bn5i3aiuJ0iaS2EiyR4bcMYHaiv1HC0ZYfDQpSk5OKSu93Zbv1Phq1WNWrKaSjd7LZF+4vZHmSHccDrVK8ugjuUXls5Joorcm7Oz0L9pb9obwz8Hbr4HeH/i7qdr4QuoJornQIxH5EiykmQHK5+Yk9682CyRSDEmSOmaKKyw+Fw2HcpUoKLk7uytd92aVa1Wsoqcm7Kyv0RetBLEWeN8gngNRRRVybuYuKP//Z"),
   tentp: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAASABIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCn+zZ+zj4y/aM+I9r8PfBmmslt5gk1fUgmIrGAt87sf7x5CjqSfrj6N/aF/Yf+Hnwq+NFh8T7nw7d6p8KJ9Mnk1uPR5SJbOWC0fOGQjAd41YHONxINelfDv44fDn9l3/gnNofjjQLXSbTxFq2hItpa2kaLLe6g6lRK4HLbfvMT6ds1k/8ABMP9pTRfHngTV/2ePi5q9tc3MBmuNPTVCpW+tZSTNEd/D7XYnHo3tX4lgsuyih7PC1p81aoufmetmtk/U/EsvybIKCp4LE1FPEVl7RydrKW6i79Hre58l3mofsUPeSvZ/Dr4jCEyMYgfEtoCFzxx5B7e5orn/irDoenfFDxJp2k6NpcNrBr95HbRQooRI1ncKq4PQAACivHljs3jJpVI/j/mfNTxGNjNx5oaf3WcF4KmmuPDdjLPKzsLdcM7ZPb1rTuiUVXQ4YMMEdRzRRXiYz/kaP1f5ni5n/yOqnr/AJnm+s6xq0esXaJqlyqrcyAATsABuPvRRRX10fhR9VH4Uf/Z")
 };
-var CONF = { auto: 0.75, tribos: 0.8, tent: 0.8, tentp: 0.85, plus: 0.85, dig4: 0.85, horn: 0.78, bussola: 0.82, missoes: 0.85, mao: 0.85, ajudar: 0.85, pergam: 0.85, atrib: 0.85, abandon: 0.85, despacho: 0.82, autosel: 0.85, atribb: 0.85, xdesp: 0.85, balao: 0.85, balaook: 0.85, pular: 0.82, acalmar: 0.85, maook: 0.85, irbal: 0.85, hornb: 0.8, sold: 0.85, inat: 0.8, hTrein: 0.82, hConst: 0.85, trpop: 0.85, treinb: 0.85, obter: 0.85, usor: 0.85, usop: 0.85, cancel: 0.85, xrec: 0.85, ham: 0.85, ir: 0.85, aprp: 0.85, aprb: 0.85, assist: 0.85, seta: 0.85, hornp: 0.85, handp: 0.85, sword: 0.8, estand: 0.8, wait: 0.85, back: 0.8, part: 0.85 };
+var CONF = { auto: 0.75, tribos: 0.8, tent: 0.8, tentp: 0.85, plus: 0.85, dig4: 0.85, horn: 0.78, bussola: 0.6, missoes: 0.85, mao: 0.85, ajudar: 0.85, pergam: 0.85, atrib: 0.85, abandon: 0.85, despacho: 0.82, autosel: 0.85, atribb: 0.85, xdesp: 0.85, balao: 0.85, balaook: 0.85, pular: 0.82, acalmar: 0.85, maook: 0.85, irbal: 0.85, hornb: 0.8, sold: 0.85, inat: 0.8, hTrein: 0.82, hConst: 0.85, trpop: 0.85, treinb: 0.85, obter: 0.85, usor: 0.85, usop: 0.85, cancel: 0.85, xrec: 0.85, ham: 0.85, ir: 0.85, aprp: 0.85, aprb: 0.85, assist: 0.85, seta: 0.85, hornp: 0.85, handp: 0.85, sword: 0.8, estand: 0.8, wait: 0.85, back: 0.8, part: 0.85 };
 // Posições na escala de trabalho (1440 x 900)
 var TRIBOS = [173, 799];
 var BARRA_Y = 749;
@@ -1672,15 +1672,17 @@ function coletarProntas() {
   }
   return n;
 }
+var RESERVA_EXPL = 5;        // energia que sempre fica sobrando (margem de segurança)
+var explPendente = false;     // ficou missão para trás por falta de energia
 function exploracao() {
   var lupa = irProMapa();
   if (!lupa) return "falhou: sem lupa";
   fecharLista();
   // Cada missão gasta 5 de energia: calcula quantas dá para fazer agora
   var e = energia();
-  var pode = Math.floor(e * CFG.energiaMax / 5 + 0.001);
+  var pode = Math.max(0, Math.floor((e * CFG.energiaMax - RESERVA_EXPL) / 5 + 0.001));
   console.log("Exploração: energia " + Math.round(e * CFG.energiaMax) + " → dá para " + pode + " missão(ões)");
-  if (pode < 1) return "sem energia para missões (precisa de 5)";
+  // Mesmo sem energia abre: coletar recompensas não gasta energia
   var feitas = 0, falta = false, coletas = 0;
   for (var k = 0; k < 12; k++) {
     if (!abrirExploracao()) { voltarTela(); garantirMapa(); return "falhou: não abriu Missões → Exploração" + (feitas ? " (fiz " + feitas + ")" : ""); }
@@ -1693,6 +1695,7 @@ function exploracao() {
     im.recycle();
     if ((mao || bal) && feitas >= pode) { falta = true; mao = bal = null; }
     if (!mao && !bal) {
+      explPendente = falta;
       var pg = "";
       if (!falta) {
         if (seg !== null) {
@@ -1703,7 +1706,7 @@ function exploracao() {
         if (CFG.mPergam && feitas < pode) pg = pergaminho();
       }
       voltarTela(); garantirMapa();
-      return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "nenhuma missão agora") + (coletas ? ", coletei " + coletas : "") + (pg ? "; " + pg : "") + (falta ? "; sem energia para o resto" : "");
+      return (feitas ? "OK: fiz " + feitas + " missão(ões)" : (falta ? "tem missão" : "nenhuma missão agora")) + (coletas ? ", coletei " + coletas : "") + (pg ? "; " + pg : "") + (falta ? "; sem energia (espero ter " + (RESERVA_EXPL + 5) + ")" : "");
     }
     if (mao) {
       log("Exploração: ajudando um aliado");
@@ -1751,7 +1754,7 @@ function bot() {
       else falhas = 0;
       return r;
     };
-    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0;
+    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0;
     while (rodando) {
       var agoraMs = Date.now();
       // Ordem de importância: 1) comícios (são raros)  2) tribos (gastar energia)  3) farm
@@ -1772,10 +1775,19 @@ function bot() {
         proxConst = Date.now() + Math.max(3, adia) * 60000;
         if (rc.indexOf("sem recursos") == 0) log("Construção: sem recursos, tento de novo em " + adia + " min");
       }
+      // Ficou missão sem fazer por falta de energia: a cada 5 min só OLHA a energia (sem tocar em nada).
+      // Quando der para mais uma missão (5 + a margem de 5), volta lá e faz.
+      if (rodando && CFG.explorar && explPendente && Date.now() < proxExpl && Date.now() >= proxEnergiaExpl) {
+        proxEnergiaExpl = Date.now() + 5 * 60000;
+        if (acha("lupa")) {
+          var en = energia() * CFG.energiaMax;
+          if (en >= RESERVA_EXPL + 5) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
+        }
+      }
       if (rodando && CFG.explorar && Date.now() >= proxExpl) {
         var rx = rodar("Exploração", exploracao) || "";
         // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
-        if (/sem energia/.test(rx)) proxExpl = Date.now() + 30 * 60000;   // espera a energia recarregar
+        if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
         else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
       }
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
