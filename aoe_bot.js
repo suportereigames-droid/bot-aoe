@@ -1684,14 +1684,19 @@ function abrirFilas() {
 }
 // Todas as ocorrências de um template, de cima para baixo
 function achaTodos(img, nome, reg) {
-  var lista = [], y0 = reg[1], fim = reg[1] + reg[3];
-  for (var k = 0; k < 8; k++) {
-    var p = achaEmImg(img, nome, [reg[0], y0, reg[2], fim - y0]);
-    if (!p) break;
+  // Acha um, depois procura de novo ACIMA e ABAIXO dele (antes só olhava abaixo e perdia os de cima
+  // quando o melhor resultado era um de baixo — foi assim que tocou no "Ir" do FORJAR).
+  var lista = [];
+  function busca(y0, y1, prof) {
+    if (y1 - y0 < 20 || prof > 8 || lista.length >= 10) return;
+    var p = achaEmImg(img, nome, [reg[0], y0, reg[2], y1 - y0]);
+    if (!p) return;
     lista.push(p);
-    y0 = Math.round(p[1]) + 20;
-    if (y0 >= fim - 10) break;
+    busca(y0, Math.round(p[1]) - 12, prof + 1);
+    busca(Math.round(p[1]) + 12, y1, prof + 1);
   }
+  busca(reg[1], reg[1] + reg[3], 0);
+  lista.sort(function (a, b) { return a[1] - b[1]; });
   return lista;
 }
 // Texto com posição (Paddle OCR). Devolve [{t, x, y}] em coordenadas de trabalho.
@@ -1776,7 +1781,7 @@ function irDaSecao(secao) {
       continue;
     }
     // 2) Depois pega a primeira linha "Inativo" dessa seção
-    var outros2 = achaTodos(img, "inat", [650, y0, 380, 860 - Math.round(h[1])]);
+    var outros2 = achaTodos(img, "inat", [650, y0, 380, Math.min(fimY, 890) - y0]);   // só dentro da seção
     img.recycle();
     for (var i = 0; i < outros2.length; i++) if (outros2[i][1] < fimY) return [IR_X, outros2[i][1]];
     // A seção continua para baixo da tela (não apareceu o próximo título): desce um pouco e olha de novo (1 vez)
