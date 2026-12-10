@@ -1435,9 +1435,9 @@ function lerNivel() {
 // Ordena do MENOR tempo para o maior e descarta os que têm menos de 20 segundos.
 function linhasEsperando() {
   var img = tela(), lista = [], y0 = 350;
-  for (var k = 0; k < 6; k++) {
-    var p = achaEmImg(img, "wait", [300, y0, 140, 900 - y0]);
-    if (!p) break;
+  var todosW = achaTodos(img, "wait", [300, 350, 140, 550]);   // todas as linhas (antes podia pular a de cima)
+  for (var k = 0; k < todosW.length && k < 6; k++) {
+    var p = todosW[k];
     var txt = lerTexto(img, [Math.round(p[0]) + 10, Math.round(p[1]) - 17, 120, 34], 3);
     var m = /(\d{1,2})\s*[:.]\s*(\d{2})\s*[:.]\s*(\d{2})/.exec(txt.replace(/[Oo]/g, "0"));
     var seg = m ? parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10) : null;
@@ -1451,8 +1451,6 @@ function linhasEsperando() {
     // Espadas douradas no meio da linha = ataque a tribo/estandarte. Mãozinha azul = reforço a jogador (ignora).
     var ataque = !!achaEmImg(img, "sword", [Math.round(p[0]) + 27, Math.round(p[1]) - 52, 50, 50]);
     lista.push({ p: p, seg: seg, minha: verdes >= 8, ataque: ataque, prazo: seg === null ? null : Date.now() + seg * 1000 });   // (no seu print deu 19 com a tropa lá e 0 sem)
-    y0 = Math.round(p[1]) + 25;
-    if (y0 > 860) break;
   }
   img.recycle();
   var ok = lista.filter(function (l) { return l.ataque && !l.minha && (l.seg === null || l.seg >= 20); });
@@ -1664,7 +1662,9 @@ function comicios() {
     var serveJa = !(al.km !== null && al.km > CFG.distMax) && (al.estandarte || al.nivel >= CFG.comNivelMin);
     var estAntes = conferidos.some(function (c) { return c.est; });
     var ultimo = i == Math.min(todos.length, 6) - 1;
-    if (serveJa && !estAntes && (al.estandarte || (ultimo && !conferidos.length))) {
+    // Também entra direto se ele acaba logo (menos de 60 s): conferindo os outros ele some antes de voltar
+    var acabaLogo = lin.seg !== null && lin.seg < 60 && !conferidos.length;
+    if (serveJa && !estAntes && (al.estandarte || (ultimo && !conferidos.length) || acabaLogo)) {
       var dsc = al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel;
       console.log("Comício " + (i + 1) + ": " + dsc + (al.km !== null ? ", " + al.km + " km" : "") + " — é o escolhido, entrando direto");
       COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "ok", longe: false, bom: { prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel } });
@@ -1694,11 +1694,17 @@ function comicios() {
     return "nenhum comício com nível " + CFG.comNivelMin + "+ ou Estandarte Preto";
   }
   // Estandarte Preto ganha; empate = o que acaba primeiro (a lista já está em ordem de tempo)
-  var escolha = conferidos.filter(function (c) { return c.est; })[0] || conferidos[0];
-  var alvo = acharLinhaPorPrazo(escolha.prazo);
-  if (!alvo) return "falhou: o comício escolhido sumiu da lista";
-  if (!abrirLinha(alvo)) { voltarDetalhes(); return "falhou: o comício escolhido não abriu"; }
-  return entrarNoAberto(escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel);
+  // Se o escolhido já partiu (sumiu), tenta o próximo da ordem em vez de desistir
+  var ordem = conferidos.filter(function (c) { return c.est; }).concat(conferidos.filter(function (c) { return !c.est; }));
+  ordem = ordem.filter(function (c) { return c.prazo - Date.now() >= 20000; });
+  for (var oi = 0; oi < ordem.length; oi++) {
+    var escolha = ordem[oi];
+    var alvo = acharLinhaPorPrazo(escolha.prazo);
+    if (!alvo) { console.log("Comício escolhido (" + (escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel) + ") já partiu, tentando o próximo"); continue; }
+    if (!abrirLinha(alvo)) { voltarDetalhes(); continue; }
+    return entrarNoAberto(escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel);
+  }
+  return "os comícios bons já partiram enquanto eu conferia (tento de novo no próximo)";
 }
 
 // ---- Lista de comícios maior que a tela: rola para ver todas as linhas ----
