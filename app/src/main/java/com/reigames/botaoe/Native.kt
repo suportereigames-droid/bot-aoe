@@ -160,12 +160,10 @@ class Native(private val rt: Runtime) {
         try { c.startActivity(i) } catch (e: Exception) { Log.i("Não abriu $action: $e") }
     }
     // Zera o volume de mídia (som do jogo) antes de abrir o jogo sozinho
-    // Zera o volume de mídia (é por ele que o jogo toca) e põe o tablet no vibrar (silencioso para toques e notificações).
-    // O "silencioso" do Android sozinho não cala o jogo, por isso zera a mídia também.
+    // Zera o volume de mídia (é por ele que o jogo toca)
     fun mudo() {
         val am = c.getSystemService(android.content.Context.AUDIO_SERVICE) as android.media.AudioManager
         try { am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, 0, 0) } catch (e: Exception) { Log.i("Não zerei o volume: $e") }
-        try { am.ringerMode = android.media.AudioManager.RINGER_MODE_VIBRATE } catch (e: Exception) { Log.i("Não pus no vibrar: $e") }
     }
     fun openAppSetting(p: String) = startActivity(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$p")
     fun launch(p: String) { c.packageManager.getLaunchIntentForPackage(p)?.let { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
