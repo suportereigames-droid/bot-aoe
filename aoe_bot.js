@@ -2453,9 +2453,7 @@ function bot() {
       var t = Date.now(), vi = [];
       var img = tela();
       if (!achaEmImg(img, "lupa") && !achaHorn(img)) { img.recycle(); return false; }   // não está na tela principal
-      if (CFG.ajudaAlianca && t >= sinalEm.ajuda && achaEmImg(img, "pedido", [820, 680, 380, 180])) {
-        proxAjuda = 0; sinalEm.ajuda = t + 60000; vi.push("pedido de ajuda da aliança");
-      }
+      // Ajuda da aliança NÃO entra aqui: alguém pede toda hora. Fica no horário fixo (a cada 10 min).
       if (CFG.farmar && t >= sinalEm.farm && t >= proxFarm - (CFG.intervaloFarm - 2) * 60000) {   // não logo depois de um farm
         var col = contaNaColuna(img, "handp"), reg = [1200, 90, 240, 620], fc = farmNaColuna(img);
         // 3 coletando de 4 só conta se tiver herói com barraquinha ou se uma tropa de farm está no castelo
