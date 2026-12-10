@@ -297,6 +297,7 @@ function minimizar() {
 function atualizarBolha() {
   if (fechado) return;
   ui.run(function () {
+    try { if (app.marcarRodando) app.marcarRodando(rodando); } catch (e) {}
     // Verde = ligado, vermelho = parado
     bolha.b.setVisibility(rodando ? 0 : 8);
     bolha.bR.setVisibility(rodando ? 8 : 0);
@@ -488,6 +489,12 @@ ui.run(function () {
       atualizarBolha();   // fica vermelho na hora
       return;
     }
+    tentarIniciar();
+  });
+  esconder(bolha);
+});
+// Liga o bot (o mesmo que tocar em INICIAR)
+function tentarIniciar() {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
     if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca) { toast("Marque pelo menos uma função"); return; }
@@ -497,11 +504,13 @@ ui.run(function () {
     atualizarBolha();
     minimizar();
     botThread = threads.start(bot);
-  });
-  esconder(bolha);
-});
+}
 mostrarCfg();
-setTimeout(mostrarPainel, 300);
+// Depois de atualizar com o bot rodando, o app reinicia o script e ele já volta a rodar sozinho
+var AUTO = false;
+try { AUTO = app.autoIniciar ? app.autoIniciar() : false; } catch (e) {}
+if (AUTO) setTimeout(function () { ui.run(function () { log("Bot atualizado: voltando a rodar sozinho"); tentarIniciar(); }); }, 800);
+else setTimeout(mostrarPainel, 300);
 setInterval(function () {}, 1000);   // mantém o script vivo enquanto o pop-up estiver aberto
 
 // ---------------- MOTOR DO BOT ----------------
@@ -2179,8 +2188,17 @@ function construir() {
   itensJaTentados = false;
   salvarConst();
   log("Aprimorando construção");
-  toca(aprb);
-  espera(2000, 3000);
+  // O jogo às vezes ignora o toque: confere se o APRIMORAR sumiu; se não, toca de novo (até 3 vezes)
+  var foi = false;
+  for (var ta = 0; ta < 3 && !foi; ta++) {
+    if (ta) log("Construção: o APRIMORAR não respondeu, tocando de novo");
+    toca(aprb);
+    espera(2000, 3000);
+    var aindaApr = null;
+    for (var j4 = 0; j4 < 3 && !aindaApr; j4++) { aindaApr = acha("aprb"); if (!aindaApr) sleep(400); }
+    if (aindaApr && achaVoltar()) aprb = aindaApr; else foi = true;
+  }
+  if (!foi) { registrarErro("Construção: toquei 3 vezes no APRIMORAR e nada"); voltarTela(); garantirMapa(); return "falhou: toquei 3 vezes no APRIMORAR e a construção não começou"; }
   var as = esperaAchar("assist", 6);
   if (as) { toca(as); espera(1200, 1800); }
   voltarTela();
