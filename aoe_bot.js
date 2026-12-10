@@ -438,6 +438,8 @@ var MAX_FALHAS = 3;
 var PASTA = "/sdcard/Download/aoe_bot/";
 
 var T = {
+  num1: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAPAAoDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD87vhP+yn8AfiZ+wP8W/2kYPiv4rPxA+GcGjXM/hb/AIR63h0lYb7WodPU/a/PeW4YxyGTaIoQjADc9fO/lyjjJ/P/AOvX6M/s4/sCftK+FP2Df2q/Clv4Ihvz4n8N+CpPDN3b6taqmpRL4itbjzAJJVMQ8n58SBD2xnivzz1TTbrR9TuNI1KAx3NrO8NxHuB2urFWGQcHBB5HFc1OrCpTjODumk0+6fU0nTnRm4SWqdn6o//Z"),
+  chev: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAASABoDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8nJ7gQoSTjFeq/s+fsPftP/tSeB9e+Ifwd8FNc6boUJcy3AKi8kHJhh/vPjn8a5b4E6H8Gdc+Ken2vx+8T3+l+FId82pyaZaedNMEUsIUGRtLkBd3bNe2fF7/AIKkfGqXxRoehfsqRv8ADjwJ4RmX/hHvD2mED7QF433eOJSwGSpyvPevVnKXLZI82nCFryPmm3mvba9m0jWLKW1vLOZorq1nQq8Tg4KkHkdKstLhiNg6177+1j8Zf2dv2tPh5bfHWDw7J4P+MFpPFBr+nafaA2GvxnhrkEY8uQdSCOfWvA/IYcMRnvThLmWpFSCg/d2INqlyCo6ntSxAeYeB0/rRRWr2HL+EWgiCTAUD5ewqw/3j9aKKxh1I+xE//9k="),
   barra: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAANADYDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD0Kf8A4I/ajewrDd/tneNTgAfJoemKB64/cdPxqzpP/BI/X9CniudH/bb8c28sWDHPDoulq6/RhBmvkvV/2wf22tLvYLe2/a58VGKTSLW7AfT9NLBpIwxXd9l5HPXGa9i/Z2+Jn7VXxf0rTNR1z9sXxzbteqSy21rpWF+YjvZe1eTWxmU0aPNUgreh58PYSrKMEub0Pd9J/wCCa+tQJcx+I/2kr7xGbuIxzNrvhGwZmU9QWtxEzZ75NX9H/wCCdbaFZDS9I+KOn29qsjOtvF4YkCgt94gfbMDOBnjtWEPht+0Glu8r/txfEUlB2s9IGf8AySoX4c/tBeaFH7cHxFxs3f8AHppH/wAhVxQzXh+D5oJr0TX5H0MsFm1WPLOSa87M09Q/4JveLbi7N34d/a317w6GGGi8P+FNNhB/4FJG7/8Aj1WtJ/4J7/FzQoGttK/b28awo/zOF8MaN8x9Sfs2T+NVdP8AhB8erzT5bx/25PiQDH0C2mj4/wDSGq1l8Lv2gLmUq37cfxHHy/8APppHr/15Vos64ek7uF/WN/zuZrAZpHadvmbrfsHfHOZxK3/BQTxwSFxz4b0gfyt6KzLf4UfHiWYwy/tvfEc4XPFrpA7/APXjRQ834bf/AC7/APJR/VM2X2/xP//Z"),
   volta1: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAASABIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD6Q/4Jz/sVfAf4keDE+MHjjxVp3iO/jVlj8PQ/6nSHwQDOjYLyDqMjYO27rUfjT/gk54c1Lwve6r8Avj3BruoWaMw0y6WFklI5EfmRMdjHoMgj6V8nfC74jfEf4Y+Lo9d+FeuX9nqksbRGKxQyfaYzwY3iwRIpz0IODyMHmvdv2KNB1f8AZf8AHv8Aw0B8avFcHg7QrfTp0bRLy5A1HW2dPljSzU+ZgNhtzKMEDHcj8Dy3F5Pj8NRwtXCaK/NO7SW3vX/NN+h/P2UY/IM1wdDBVsv0V+epzNct7XnzPr3TeltN7HzXfTXmkXs2k6i1zb3FrK0M9uxYGJ1O1lI9iCPwore+I/xEk8cfEPXvGtp4fhgi1jWrq+jgf70ayzNIFOO4DYor5WccPGbUazt8z5ieYV6c3GGNqcq0XvS26dTlo5JEgt7hJGEgQYcHnkc81LGAyecwy5HLnqfxoorCf8B+p41T+DL1f5nWadp2nvp8DvYwljCpJMQyTgUUUV78PgR+xYb/AHaHovyP/9k="),
   lupa: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/2wBDAQMDAwQDBAgEBAgQCwkLEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBD/wAARCAAfAB8DASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwDxSScOAqg7M55OSx9T71qeFvC3iXxrrEWh+FtGuNRvZSMRwrwg/vMx4Ue5IrDEqlc5xX0R8FLzVdI/Zj+JuveEPMTX1vEhlmtx+/jtNiZK45xy3P1qZe4kkJe89Tl9U/Zf+M2m2FxqFz4Ytbr7IheWKz1CGeZQOv7tWJP0FeUPaOrPbXsEsTIxBjYFJI2HUc8g+ore+GfiTxbY+PtDu/CuoX39qTX8SosTszzbmG4EDqCM5r0T9rmLSrL46aqmmJEsk1pbT3ixngXLJ8+fQ9K1pzlzckjOcVbmR414Q8M+IPHfiCz8L+FdPlvtQvXCxxoOFHdmPZR3NfT194/8IfsceHv+ED8LQWfinxpqmyXX5JWJto1I5i49uMfieuK+XPBfxC8YfDTVn17wTrUmnXNzA9uZVRWJjbqCGB5965671G41C6mv725kuLm5cyyzSMWZ3JySSepzRKnKbXYn2nL6n1B/w1z4H0SN9V+HXwH0bQ/EkiEf2i8iyCMnqVUKDn8a+etf8S6r4i1m98Q61ePdahqEzT3EzHl3J5rn1uMDFDTxRQvcXMjLGpAJAycmrjRUXoKU29z/2Q=="),
@@ -514,7 +516,7 @@ var T = {
   plus: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAmACYDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD88bZLaVMG3YuSQ28YA+lUJoDa3oRztBY4LGtCzu/3Bmi4YtjGep9KytTu7y7mLSfLgkYx0r35yaWm543KuU6Wy8PeJZtJOt23hzUZLBQTJfQ2UjQgDqd4GMDvzWXc2v2q4xaOV5++e9foF+zb8TGsf+CGXj/MuZtO1G+0tVzyfOkt8f8Ao5q/PSbVzZXIMKb1HRR2PPevmshzuvmlfF05w5fY1HBO972Sd9tNz1sxyungaVCUZ83tI82213YsJbSs7p9maXDnk0UDxBbyDLl0P93mivoednlWXY2/hRpnhPV/F+h2vje6NpotxrNtFq1x5uzy7dplEjZ/hwuTmvsT4h/s5/8ABFq1nJ039rDxJaMxOF04teKfri2P86+JFt2itkVpCenGOPrUcjRxnYo5B5HpXz2b5PisyxMKtPF1KSirWg1Z+bumetl2Oo4OhKFShGd3vK+n3M/S3wB8Nv2FNO/4Jw+PPCfhv9pHxFN8PLjxdDJrPiOTQZBcWlz+5xEsflgsp2p823vXjngf9nn/AIIuX862etftieLLlhgmO9tzZpz6k2o/nXTfAP4fzaj/AMENviXfhf3l5r91qMWQfuQPaj/2m9fnn5jSyblQEE9un5V8Lw5ktfMa+PhTx1WDhWabi46uy1emr/yPps2zGlgqeFnPDQlzU01e+iu9Fr0PRf2iPDHwh8M/HrxN4a+AOu/2p4QtLtF0O+e587zojFGSd+Bn5i3aiuJ0iaS2EiyR4bcMYHaiv1HC0ZYfDQpSk5OKSu93Zbv1Phq1WNWrKaSjd7LZF+4vZHmSHccDrVK8ugjuUXls5Joorcm7Oz0L9pb9obwz8Hbr4HeH/i7qdr4QuoJornQIxH5EiykmQHK5+Yk9682CyRSDEmSOmaKKyw+Fw2HcpUoKLk7uytd92aVa1Wsoqcm7Kyv0RetBLEWeN8gngNRRRVybuYuKP//Z"),
   tentp: images.fromBase64("/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAASABIDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCn+zZ+zj4y/aM+I9r8PfBmmslt5gk1fUgmIrGAt87sf7x5CjqSfrj6N/aF/Yf+Hnwq+NFh8T7nw7d6p8KJ9Mnk1uPR5SJbOWC0fOGQjAd41YHONxINelfDv44fDn9l3/gnNofjjQLXSbTxFq2hItpa2kaLLe6g6lRK4HLbfvMT6ds1k/8ABMP9pTRfHngTV/2ePi5q9tc3MBmuNPTVCpW+tZSTNEd/D7XYnHo3tX4lgsuyih7PC1p81aoufmetmtk/U/EsvybIKCp4LE1FPEVl7RydrKW6i79Hre58l3mofsUPeSvZ/Dr4jCEyMYgfEtoCFzxx5B7e5orn/irDoenfFDxJp2k6NpcNrBr95HbRQooRI1ncKq4PQAACivHljs3jJpVI/j/mfNTxGNjNx5oaf3WcF4KmmuPDdjLPKzsLdcM7ZPb1rTuiUVXQ4YMMEdRzRRXiYz/kaP1f5ni5n/yOqnr/AJnm+s6xq0esXaJqlyqrcyAATsABuPvRRRX10fhR9VH4Uf/Z")
 };
-var CONF = { barra: 0.7, volta1: 0.85, heroi: 0.85, auto: 0.75, tribos: 0.8, tent: 0.8, tentp: 0.85, plus: 0.85, dig4: 0.85, horn: 0.78, bussola: 0.6, missoes: 0.85, mao: 0.85, ajudar: 0.85, pergam: 0.85, atrib: 0.85, abandon: 0.85, despacho: 0.82, autosel: 0.85, atribb: 0.85, xdesp: 0.85, balao: 0.85, balaook: 0.85, pular: 0.82, acalmar: 0.85, maook: 0.85, irbal: 0.85, semener: 0.8, pergok: 0.85, ecoener: 0.85, volta: 0.88, navio: 0.85, reconv: 0.85, cancelar2: 0.85, resg: 0.86, ajudarp: 0.88, pedido: 0.88, alianca: 0.85, ajudaal: 0.85, assist: 0.85, ajtodos: 0.85, hornb: 0.8, sold: 0.85, inat: 0.8, hTrein: 0.82, hConst: 0.85, trpop: 0.85, treinb: 0.85, obter: 0.85, usor: 0.85, usop: 0.85, cancel: 0.85, xrec: 0.85, ham: 0.85, ir: 0.85, aprp: 0.85, aprb: 0.85, assist: 0.85, seta: 0.85, hornp: 0.85, handp: 0.85, sword: 0.8, estand: 0.8, wait: 0.85, back: 0.8, part: 0.85 };
+var CONF = { num1: 0.85, chev: 0.85, barra: 0.7, volta1: 0.85, heroi: 0.85, auto: 0.75, tribos: 0.8, tent: 0.8, tentp: 0.85, plus: 0.85, dig4: 0.85, horn: 0.78, bussola: 0.6, missoes: 0.85, mao: 0.85, ajudar: 0.85, pergam: 0.85, atrib: 0.85, abandon: 0.85, despacho: 0.82, autosel: 0.85, atribb: 0.85, xdesp: 0.85, balao: 0.85, balaook: 0.85, pular: 0.82, acalmar: 0.85, maook: 0.85, irbal: 0.85, semener: 0.8, pergok: 0.85, ecoener: 0.85, volta: 0.88, navio: 0.85, reconv: 0.85, cancelar2: 0.85, resg: 0.86, ajudarp: 0.88, pedido: 0.88, alianca: 0.85, ajudaal: 0.85, assist: 0.85, ajtodos: 0.85, hornb: 0.8, sold: 0.85, inat: 0.8, hTrein: 0.82, hConst: 0.85, trpop: 0.85, treinb: 0.85, obter: 0.85, usor: 0.85, usop: 0.85, cancel: 0.85, xrec: 0.85, ham: 0.85, ir: 0.85, aprp: 0.85, aprb: 0.85, assist: 0.85, seta: 0.85, hornp: 0.85, handp: 0.85, sword: 0.8, estand: 0.8, wait: 0.85, back: 0.8, part: 0.85 };
 // Posições na escala de trabalho (1440 x 900)
 var TRIBOS = [173, 799];
 var BARRA_Y = 749;
@@ -1535,8 +1537,9 @@ function linhasInteiras() {   // só as linhas que aparecem inteiras na tela
 // Número em cima do berrante = quantos comícios tem. Até 3 cabem na tela: não precisa rolar.
 function numeroDeComicios() {
   var img = tela(), h = achaHorn(img), n = null;
-  if (h) {
-    var t = lerTexto(img, [Math.round(h[0]) + 2, Math.round(h[1]) - 34, 38, 30], 3);
+  if (h && achaEmImg(img, "num1", [Math.round(h[0]) + 8, Math.round(h[1]) - 36, 28, 30])) n = 1;   // o "1" por imagem (o OCR erra número sozinho)
+  if (h && n === null) {
+    var t = lerTexto(img, [Math.round(h[0]) + 2, Math.round(h[1]) - 34, 38, 30], 4);
     var m = /(\d+)/.exec(String(t).replace(/[Oo]/g, "0").replace(/[lI|]/g, "1"));
     if (m) n = parseInt(m[1], 10);
   }
@@ -1548,19 +1551,23 @@ var LISTA_ROLA = true;   // a lista tem mais linhas do que cabem na tela?
 function todasAsLinhas() {
   todasAsLinhas.minha = false;
   var n = numeroDeComicios();
+  // Conta as linhas da lista aberta: com menos de 3 estão todas na tela, não precisa rolar
+  // (vale mesmo se o número do berrante foi lido errado).
+  var vis0 = linhasEsperando().todas;
+  if (vis0 < 3 && (n === null || n > vis0)) { console.log("Linhas na lista: " + vis0 + " (não precisa rolar)"); n = vis0; }
   LISTA_ROLA = !(n !== null && n <= 3);
   if (!LISTA_ROLA) {   // 1, 2 ou 3: estão todos na tela
     var vis = linhasInteiras();
     vis.sort(function (a, b) { return a.prazo - b.prazo; });
     return vis;
   }
-  for (var i = 0; i < 3 && rolarListaCom("cima"); i++);
-  var todas = [];
-  for (var k = 0; k < 5; k++) {
+  for (var i = 0; i < 2 && rolarListaCom("cima"); i++);   // a lista costuma abrir já no começo
+  var todas = [], maxDesce = n ? Math.min(4, Math.ceil((n - 3) / 2) + 1) : 3;   // cada arrastada mostra ~2 linhas novas
+  for (var k = 0; k <= maxDesce; k++) {
     linhasInteiras().forEach(function (l) {
       if (!todas.some(function (t) { return Math.abs(t.prazo - l.prazo) < 4000; })) todas.push(l);
     });
-    if (!rolarListaCom("baixo")) break;
+    if (k == maxDesce || !rolarListaCom("baixo")) break;
   }
   todas.sort(function (a, b) { return a.prazo - b.prazo; });
   return todas;
@@ -1742,6 +1749,7 @@ function rolarAteSecao(secao) {
   return true;
 }
 function irDaSecao(secao) {
+  irDaSecao.desceu = false;
   if (!rolarAteSecao(secao)) { console.log("Não achei a seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO")); return null; }
   for (var tent = 0; tent < 6; tent++) {
     var img = tela();
@@ -1753,7 +1761,10 @@ function irDaSecao(secao) {
       continue;
     }
     var outro = achaEmImg(img, secao == "hConst" ? "hTrein" : "hConst", [300, Math.round(h[1]) + 20, 760, 860 - Math.round(h[1])]);
-    var fimY = outro ? outro[1] : 900;
+    // Fim da seção = o próximo título de QUALQUER seção (Forjar, eventos...): todo título tem a setinha ^ na direita
+    var prox = achaEmImg(img, "chev", [1300, Math.round(h[1]) + 25, 110, Math.max(30, 890 - Math.round(h[1]) - 25)]);
+    var fimY = Math.min(outro ? outro[1] : 900, prox ? prox[1] - 10 : 900);
+    console.log("Seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO") + ": título y=" + Math.round(h[1]) + ", termina em y=" + Math.round(fimY));
     var y0 = Math.round(h[1]) + 15, alt = Math.min(fimY, 890) - y0;
     // 1) Primeiro resgata TODAS as tropas prontas (botão amarelo "Resgatar")
     var resg = achaEmImg(img, "resg", [1150, y0, 250, alt]);
@@ -1768,6 +1779,12 @@ function irDaSecao(secao) {
     var outros2 = achaTodos(img, "inat", [650, y0, 380, 860 - Math.round(h[1])]);
     img.recycle();
     for (var i = 0; i < outros2.length; i++) if (outros2[i][1] < fimY) return [IR_X, outros2[i][1]];
+    // A seção continua para baixo da tela (não apareceu o próximo título): desce um pouco e olha de novo (1 vez)
+    if (!prox && !outro && !irDaSecao.desceu) {
+      irDaSecao.desceu = true;
+      var xs = 1000 * fator; swipe(xs, 700 * fator, xs + random(-5, 5), 400 * fator, random(450, 650)); espera(900, 1300);
+      continue;
+    }
     return null;
   }
   return null;
