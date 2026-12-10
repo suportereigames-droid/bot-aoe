@@ -246,7 +246,8 @@ var painel = floaty.rawWindow(
 
 var bolha = floaty.rawWindow(
   <frame>
-    <button id="b" text="AoE" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC2E7D32"/>
+    <button id="b" text="AoE ▶" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC2E7D32" arrastar="true" visibility="gone"/>
+    <button id="bR" text="AoE ■" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CCC62828" arrastar="true"/>
   </frame>
 );
 
@@ -255,7 +256,14 @@ function telaAtual() {
   var m = context.getResources().getDisplayMetrics();
   return { w: m.widthPixels, h: m.heightPixels };
 }
-function esconder(w) { w.setTouchable(false); w.setSize(1, 1); w.setPosition(0, 0); }
+function esconder(w) {
+  if (w === bolha) guardarPosBolha();
+  w.setTouchable(false); w.setSize(1, 1); w.setPosition(0, 0);
+}
+// A bolinha pode ser arrastada: guarda onde você deixou (precisa do app atualizado; no antigo fica na esquerda)
+function guardarPosBolha() {
+  try { if (bolha.getX && bolha.getWidth() > 5) { store.put("bolhaX", bolha.getX()); store.put("bolhaY", bolha.getY()); } } catch (e) {}
+}
 function exibir(w) { w.setSize(-2, -2); w.setTouchable(true); }
 function mostrarPainel() {
   ui.run(function () {
@@ -277,7 +285,9 @@ function posicionarBolha() {
   ui.run(function () {
     var t = telaAtual();
     exibir(bolha);
-    bolha.setPosition(0, Math.round(t.h * 0.5));
+    var bx = store.get("bolhaX", null), by = store.get("bolhaY", null);
+    if (bx !== null && by !== null) bolha.setPosition(Math.min(Number(bx), t.w - 60), Math.min(Number(by), t.h - 60));
+    else bolha.setPosition(0, Math.round(t.h * 0.5));
   });
 }
 function minimizar() {
@@ -289,7 +299,9 @@ function minimizar() {
 function atualizarBolha() {
   if (fechado) return;
   ui.run(function () {
-    bolha.b.setText(rodando ? "AoE ▶" : "AoE");
+    // Verde = ligado, vermelho = parado
+    bolha.b.setVisibility(rodando ? 0 : 8);
+    bolha.bR.setVisibility(rodando ? 8 : 0);
     painel.iniciar.setText(rodando ? "PARAR" : "INICIAR");
   });
 }
@@ -454,11 +466,12 @@ ui.run(function () {
     });
   });
   bolha.b.click(function () { mostrarPainel(); });
+  bolha.bR.click(function () { mostrarPainel(); });
   SECOES.forEach(function (n) { painel[n + "Seta"].click(function () { abrirSecao(n); }); });
   // FECHAR só fecha o pop-up (vira a bolinha). O bot continua rodando.
   painel.sair.click(function () { lerTela(); minimizar(); });
   // Segurar a bolinha encerra o script inteiro (para o bot e some com a bolinha)
-  bolha.b.longClick(function () {
+  var encerrar = function () {
     rodando = false;
     fechado = true;
     toast("Bot encerrado");
@@ -466,12 +479,14 @@ ui.run(function () {
     floaty.closeAll();
     exit();
     return true;
-  });
+  };
+  bolha.b.longClick(encerrar);
+  bolha.bR.longClick(encerrar);
   painel.iniciar.click(function () {
     if (rodando) {
       rodando = false;
-      status("Parando... (termina o que estava fazendo)");
-      ui.run(function () { painel.iniciar.setText("PARANDO..."); bolha.b.setText("AoE ■"); });
+      status("Parado");
+      atualizarBolha();   // fica vermelho na hora
       return;
     }
     lerTela();
@@ -624,10 +639,23 @@ var TAREFA = "começando", PASSOS = [];
 function anotaPasso(m) { PASSOS.push(String(m)); if (PASSOS.length > 6) PASSOS.shift(); }
 function log(m) { anotaPasso(m); console.log(m); toast(resumir(m)); status(resumir(m)); }
 function parar() { if (!rodando) throw "parado pelo usuário"; }
+// PARAR na hora: dentro da linha do bot, qualquer espera, print, toque ou arrastada já interrompe
+function pararAgora() {
+  if (rodando) return;
+  try { if (botThread && java.lang.Thread.currentThread().equals(botThread)) throw "parado pelo usuário"; }
+  catch (e) { if (e === "parado pelo usuário") throw e; }
+}
+var _sleepOrig = sleep;
+sleep = function (ms) {
+  var fim = Date.now() + ms;
+  while (true) { pararAgora(); var f = fim - Date.now(); if (f <= 0) return; _sleepOrig(Math.min(250, f)); }
+};
+var _swipeOrig = swipe;
+swipe = function (a, b, c, d, e) { pararAgora(); return _swipeOrig(a, b, c, d, e); };
 // sleep que respeita o botão PARAR
 function dorme(ms) {
   var fim = Date.now() + ms;
-  while (Date.now() < fim) { parar(); sleep(Math.min(1000, fim - Date.now())); }
+  while (Date.now() < fim) { parar(); sleep(Math.min(300, fim - Date.now())); }
 }
 
 // ---------------- REGISTRO DE ERROS ----------------
@@ -720,6 +748,7 @@ function acharArea(img) {
   console.log("Área do jogo na captura: y=" + AREA.y + " altura=" + AREA.h + " (largura " + w + ")");
 }
 function tela() {
+  pararAgora();
   var img = captureScreen();
   var w = img.getWidth(), h = img.getHeight(), src = img, corte = null;
   if (h > w) {
@@ -734,6 +763,7 @@ function tela() {
 function real(p) { return [p[0] * fator, p[1] * fator]; }
 // Toca com uma pequena variação de posição
 function toca(p) {
+  pararAgora();
   if (!auto.service) throw "a Acessibilidade do AutoX está desligada (sem ela o bot não consegue tocar)";
   click(p[0] + random(-10, 10), p[1] + random(-7, 7)); }
 // No AutoX deste tablet, images.pixel() em imagens redimensionadas lê com X e Y
@@ -1040,20 +1070,31 @@ function farmNaColuna(img) {
 // - Se já tem tantos heróis COLETANDO (mãozinha verde) quanto tropas de farm marcadas: não precisa abrir nada.
 // - Senão, só abre se tiver barraquinha (herói parado) ou "+" (herói no castelo).
 function temHeroiLivreNaTela() {
-  // Jeito novo: lê a coluna linha por linha e separa o herói da tropa 1 (não conta ela)
-  for (var v1 = 0; v1 < 2; v1++) {
+  // Jeito novo: lê a coluna linha por linha (rosto de cada herói). Lê 3 vezes com 1,5 s entre elas e só
+  // considera livre a tropa que saiu livre em TODAS as leituras: a coluna se mexe (herói entrando/saindo,
+  // logo depois de mandar a tropa 1 para um comício) e uma leitura no meio disso dá "no castelo" sem estar.
+  var livresAll = null, ult = null;
+  for (var v1 = 0; v1 < 3; v1++) {
     if (v1) sleep(1500);
-    ULTIMA_COLUNA = null;
     var im1 = tela(), fc = farmNaColuna(im1);
     im1.recycle();
     if (!fc) continue;
-    ULTIMA_COLUNA = fc;
-    if (fc.livres) {
+    ult = fc;
+    if (!fc.livres) break;                       // jeito simples (falta herói configurado)
+    if (livresAll === null) livresAll = fc.livres.slice();
+    else livresAll = livresAll.filter(function (t) { return fc.livres.indexOf(t) >= 0; });
+    if (!livresAll.length) break;                // alguma leitura disse "nenhuma livre": não precisa ler mais
+  }
+  ULTIMA_COLUNA = ult;
+  if (ult) {
+    if (ult.livres) {
+      ult.livres = livresAll || [];
+      ult.livre = ult.livres.length > 0;
       var lst = [];
-      for (var tt in fc.estados) lst.push(tt + " " + heroiDaTropa(tt) + ": " + fc.estados[tt]);
-      console.log("Coluna: " + lst.join(" | ") + " → " + (fc.livre ? "livre(s): " + fc.livres.join(", ") : "nenhuma livre"));
-    } else console.log("Coluna: " + fc.fora + " tropa(s) de farm fora, " + fc.coletando + " coletando, " + fc.tenda + " com barraquinha → " + (fc.livre ? "tem tropa livre" : "nenhuma livre"));
-    if (fc.livre || v1 == 1) return fc.livre;
+      for (var tt in ult.estados) lst.push(tt + " " + heroiDaTropa(tt) + ": " + ult.estados[tt]);
+      console.log("Coluna: " + lst.join(" | ") + " → " + (ult.livre ? "livre(s): " + ult.livres.join(", ") : "nenhuma livre"));
+    } else console.log("Coluna: " + ult.fora + " tropa(s) de farm fora, " + ult.coletando + " coletando, " + ult.tenda + " com barraquinha → " + (ult.livre ? "tem tropa livre" : "nenhuma livre"));
+    return ult.livre;
   }
   // Lê duas vezes (a coluna demora um pouco para aparecer inteira depois de ir para o mapa)
   var coletando = 0, livre = null, reg = [1200, 90, 240, 620];
@@ -2519,14 +2560,40 @@ function ajudaAlianca() {
   return r;
 }
 
+// ---------------- JOGO NA FRENTE? ----------------
+// Fora do jogo o bot não toca em nada. Se ficar 20 min fora com o bot ligado, zera o volume e abre o jogo.
+var JOGO = "com.proximabeta.aoemobile";
+var foraDesde = 0;
+function noJogo() {
+  var pk = ""; try { pk = String(currentPackage() || ""); } catch (e) {}
+  if (!pk || pk.indexOf("aoemobile") >= 0) return true;
+  // App antigo: ele confunde os pop-ups do bot com o app na frente. Só confia no nome do próprio app no app novo.
+  if (pk.indexOf("reigames") >= 0 && !bolha.getX) return true;
+  return false;
+}
+function abrirJogo(motivo) {
+  log(motivo + ": zerando o volume e abrindo o jogo");
+  try { device.mudo(); } catch (e) { console.log("(o app ainda não sabe zerar o volume: atualize o app)"); }
+  try { app.launch(JOGO); } catch (e) { log("Não consegui abrir o jogo: " + e); }
+  dorme(60000);   // o jogo demora para carregar
+}
+function vigiaJogo() {
+  if (noJogo()) { if (foraDesde) log("De volta ao jogo"); foraDesde = 0; return true; }
+  if (!foraDesde) { foraDesde = Date.now(); log("Fora do jogo: pausei as tarefas (abro o jogo sozinho em 20 min)"); }
+  var min = (Date.now() - foraDesde) / 60000;
+  status("Fora do jogo há " + Math.floor(min) + " min (abro o jogo em 20)");
+  if (min >= 20) { abrirJogo("Fora do jogo há 20 min"); foraDesde = 0; }
+  return false;
+}
+
 // ---------------- LOOP PRINCIPAL ----------------
 var capturaOk = false;
 function bot() {
   try {
-    status("Abra o jogo: começando em 10 segundos...");
-    toast("Abra o jogo: começando em 10 segundos...");
-    dorme(10000);
     posicionarBolha();
+    // Jogo fechado (ou outro app na frente) ao ligar o bot: zera o volume e abre o jogo na hora
+    if (!noJogo()) abrirJogo("O jogo não está aberto");
+    else { status("Começando em 5 segundos..."); dorme(5000); }
     if (!auto.service) {
       log("Ative a Acessibilidade do AutoX! Abrindo as configurações...");
       try { app.startActivity({ action: "android.settings.ACCESSIBILITY_SETTINGS" }); } catch (e) {}
@@ -2552,6 +2619,7 @@ function bot() {
     // ---- Olhar a tela quase em tempo real (só olha, não toca em nada) ----
     // A cada ~10 s, na tela principal: pedido de ajuda, herói livre para farmar, martelo/soldado no canto.
     // Se a tarefa foi chamada pelo sinal e não conseguiu, aquele sinal fica ignorado por 15 min (não fica repetindo).
+    var farmVistoLivre = 0;
     var proxSinais = 0, sinalEm = { ajuda: 0, farm: 0, cons: 0, treino: 0, recursos: 0 }, porSinal = {};
     var olharSinais = function () {
       var t = Date.now(), vi = [];
@@ -2563,7 +2631,10 @@ function bot() {
         // 3 coletando de 4 só conta se tiver herói com barraquinha ou se uma tropa de farm está no castelo
         // (não aparece na coluna). Voltando com recurso (setinha) não conta. A tropa 1 (herói escolhido) fica de fora.
         if (fc) col = fc.coletando;
-        if (fc ? fc.livre : (col < totalFarm() && (achaEmImg(img, "tentp", reg) || achaEmImg(img, "plus", reg)))) {
+        var vLivre = fc ? fc.livre : (col < totalFarm() && (achaEmImg(img, "tentp", reg) || achaEmImg(img, "plus", reg)));
+        farmVistoLivre = vLivre ? farmVistoLivre + 1 : 0;   // só vale se viu livre em 2 olhadas seguidas (~10 s)
+        if (vLivre && farmVistoLivre >= 2) {
+          farmVistoLivre = 0;
           proxFarm = 0; porSinal.farm = true; sinalEm.farm = t + 180000; vi.push("tropa livre para farmar (" + col + " de " + totalFarm() + " coletando)");
         }
       }
@@ -2594,6 +2665,7 @@ function bot() {
     };
     var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0;
     while (rodando) {
+      if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
       // Ordem de importância: 1) comícios (são raros)  2) tribos (gastar energia)  3) farm
       if (CFG.comicios) vigiarComicio(rodar);
@@ -2667,6 +2739,7 @@ function bot() {
       status("Próxima conferência em " + min + " min" + (CFG.comicios ? " (vigiando comícios)" : ""));
       // Enquanto espera, fica vigiando o berrante em tempo real
       while (rodando && Date.now() < prox) {
+        if (!vigiaJogo()) { dorme(10000); continue; }
         if (CFG.comicios) vigiarComicio(rodar);
         else garantirMapa();
         if (rodando && Date.now() >= proxSinais) {
