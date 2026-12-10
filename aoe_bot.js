@@ -649,7 +649,9 @@ function energiaDe(img) {
   // Arco verde em volta da foto do perfil: centro (64, 47), raio ~44.
   // Começa embaixo à esquerda (ângulo 143°, ao lado do frasco) e vai até embaixo à direita (40°).
   // Conta só o verde CONTÍNUO a partir do começo: assim um selo verde do mapa perto do perfil não engana.
-  var CX = 64, CY = 47, A0 = 143, A1 = 40, RS = [41, 43, 45, 47];
+  // O começo do arco (0%) fica escondido atrás do frasco, em ~150°; a parte visível começa em ~143°.
+  // Calibrado com o perfil do jogo: 8/100 de energia = verde só até ~140°.
+  var CX = 64, CY = 47, A0 = 143, ORIGEM = 150, A1 = 40, RS = [41, 43, 45, 47];
   function temVerde(a) {
     var r = a * Math.PI / 180;
     for (var i = 0; i < RS.length; i++)
@@ -665,8 +667,8 @@ function energiaDe(img) {
       if (ultimo !== null && falhas >= 4) break;  // acabou o verde
     }
   }
-  if (ultimo === null) return 0;
-  return Math.min(1, (A0 - ultimo + 1) / (A0 - A1 + 1));
+  if (ultimo === null) return 0;   // nada visível: menos de ~5 de energia
+  return Math.min(1, (ORIGEM - ultimo) / (ORIGEM - A1));
 }
 
 // Lanceiros marcado? (procura o "check" verde no quadradinho)
