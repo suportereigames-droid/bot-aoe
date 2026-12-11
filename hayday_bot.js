@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-4";
+var VERSAO_SCRIPT = "hayday-5";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -65,7 +65,9 @@ function tela() {
   var img = captureScreen();
   var w = img.getWidth(), h = img.getHeight();
   SX = w / PW; SY = h / PH;
-  return images.resize(img, [MW, MH]);
+  var r = images.resize(img, [MW, MH]);
+  img.recycle();   // solta a tela grande (senão a memória enche)
+  return r;
 }
 function real(p) { return [p[0] * SX, p[1] * SY]; }
 // Procura uma imagem; devolve o centro em coordenadas do print (2340x1080)
@@ -100,7 +102,7 @@ function telaDesconhecida(motivo) {
     files.ensureDir(PASTA + "telas/");
     var n = (store.get("telaNum", 0) || 0) + 1; store.put("telaNum", n);
     var num = ("00" + n).slice(-3), foto = "tela_" + num + "_" + agora() + ".jpg";
-    var img = captureScreen(); images.save(img, PASTA + "telas/" + foto, "jpg", 85);
+    var img = captureScreen(); images.save(img, PASTA + "telas/" + foto, "jpg", 85); img.recycle();
     files.append(PASTA + "telas/telas.txt", "Tela nº " + num + " (" + agora() + ")\n  Motivo: " + motivo + "\n  Passos: " + PASSOS.join(" → ") + "\n  Print: " + foto + "\n\n");
     log("Tela desconhecida nº " + num + ": print salvo em hayday_bot/telas");
   } catch (e) { console.log("Não salvei o print: " + e); }
@@ -335,14 +337,16 @@ function fazerAlgo() {
 }
 
 // ---------------- abrir o jogo ----------------
-function noJogo() { var p = ""; try { p = currentPackage(); } catch (e) {} return p.indexOf("hayday") >= 0; }
+// O Hay Day só roda deitado: se a tela capturada está em pé, o jogo não está na frente
+// (o nome do app ativo não é confiável com o DeX ligado).
+function telaDeitada() { var img = captureScreen(); var d = img.getWidth() > img.getHeight(); img.recycle(); return d; }
 function abrirJogo() {
-  if (noJogo()) { status("Hay Day já está aberto. Começando..."); dorme(2000); return; }
-  status("Abrindo o Hay Day..."); toast("Abrindo o Hay Day...");
+  // Sempre manda abrir: se o jogo já estiver aberto, isso só traz ele para a frente (não reinicia)
+  status("Abrindo o Hay Day..."); log("Abrindo o Hay Day");
   try { app.launch(PACOTE_JOGO); } catch (e) { log("Não consegui abrir o Hay Day: " + e); }
-  for (var i = 0; i < 30 && !noJogo(); i++) dorme(1000);
-  if (!noJogo()) { log("O Hay Day não abriu sozinho. Abra o jogo que eu continuo."); toast("Abra o Hay Day que eu continuo"); }
-  else { status("Hay Day aberto, esperando carregar..."); dorme(8000); }
+  for (var i = 0; i < 30 && !telaDeitada(); i++) dorme(1000);
+  if (!telaDeitada()) { log("O Hay Day não abriu sozinho. Abra o jogo que eu continuo."); toast("Abra o Hay Day que eu continuo"); while (rodando && !telaDeitada()) dorme(2000); }
+  status("Hay Day aberto, esperando carregar..."); dorme(6000);
 }
 
 // ---------------- loop ----------------
@@ -364,6 +368,7 @@ function bot() {
         }
         dorme(1400);
       } else {
+        if (!telaDeitada()) { if (Date.now() - parado > 15000) { log("Saiu do Hay Day: abrindo de novo"); abrirJogo(); parado = Date.now(); } dorme(1000); continue; }
         if (Date.now() - parado > 25000) { telaDesconhecida("não sei o que fazer nesta tela (25 s sem nada)"); parado = Date.now(); }
         dorme(900);
       }

@@ -183,7 +183,14 @@ class Native(private val rt: Runtime) {
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)   // só traz o jogo para frente (não reinicia se já estiver aberto)
         // Abre pelo serviço de acessibilidade quando der (o Android deixa ele abrir apps com o bot em segundo plano)
         val ctx: android.content.Context = TapService.instance ?: c
-        try { ctx.startActivity(i) } catch (e: Exception) { Log.i("Não consegui abrir o jogo: $e") }
+        // Com o DeX ligado, manda abrir na tela do CELULAR (é ela que o bot enxerga e toca)
+        val naTelaDoCelular = try {
+            android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle()
+        } catch (_: Exception) { null }
+        try { ctx.startActivity(i, naTelaDoCelular) }
+        catch (e: Exception) {
+            try { ctx.startActivity(i) } catch (e2: Exception) { Log.i("Não consegui abrir o jogo: $e2") }
+        }
     }
 
     // ---------- armazenamento ----------
