@@ -28,6 +28,7 @@ class MainActivity : Activity() {
     private lateinit var permSob: Button
     private lateinit var permBat: Button
     private lateinit var permArq: Button
+    private val linhasBots = HashMap<String, TextView>()
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -50,7 +51,7 @@ class MainActivity : Activity() {
 
         val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(20)) }
         col.addView(TextView(this).apply {
-            text = "Bot AoE Mobile"; textSize = 26f; setTypeface(typeface, Typeface.BOLD)
+            text = "Bot"; textSize = 26f; setTypeface(typeface, Typeface.BOLD)
             setTextColor(Color.parseColor("#F2C14E")); gravity = Gravity.CENTER
         })
         versoes = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#B0BEC5")); gravity = Gravity.CENTER }
@@ -58,11 +59,29 @@ class MainActivity : Activity() {
         status = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         col.addView(status)
 
-        col.addView(botao("▶  INICIAR O BOT", "#2E7D32") { iniciar() })
+        // ---- Bots: escolhe qual bot baixar e qual dar o play ----
+        col.addView(titulo("Bots"))
+        for (b in Updater.BOTS) {
+            val nomeV = TextView(this).apply { textSize = 15f; setTextColor(Color.WHITE); setPadding(0, dp(10), 0, 0) }
+            linhasBots[b.id] = nomeV
+            col.addView(nomeV)
+            val linha = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            val baixar = botao("⬇ Baixar / atualizar") { emSegundoPlano { Updater.atualizarBot(this, b.id) } }
+            val play = botao("▶ Play", "#2E7D32") {
+                if (!Updater.temBot(this, b.id)) { msg("Baixe o bot ${b.nome} primeiro"); return@botao }
+                val trocou = Updater.botAtual(this) != b.id
+                Updater.escolher(this, b.id)
+                if (trocou && BotService.instance?.runtime?.ativo == true) BotService.instance?.pararBot()
+                iniciar()
+            }
+            baixar.layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply { topMargin = dp(6); rightMargin = dp(6) }
+            play.layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply { topMargin = dp(6) }
+            linha.addView(baixar); linha.addView(play)
+            col.addView(linha)
+        }
         col.addView(botao("■  PARAR O BOT", "#C62828") { BotService.instance?.pararBot(); msg("Bot parado") })
 
         col.addView(titulo("Atualizações"))
-        col.addView(botao("⟳  Atualizar o bot (script do GitHub)") { emSegundoPlano { Updater.atualizarBot(this) } })
         col.addView(botao("⬇  Atualizar o app (APK)") { emSegundoPlano { Updater.atualizarApp(this) } })
         col.addView(botao("📂  Importar script (.js do tablet)") {
             startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "*/*" }, REQ_IMPORTAR)
@@ -108,12 +127,14 @@ class MainActivity : Activity() {
         permSob.text = ok(sob) + "Exibir sobre outros apps"
         permBat.text = ok(bat) + "Bateria sem restrições"
         permArq.text = ok(arq) + "Acesso a arquivos (prints dos erros em Download)"
-        versoes.text = "App ${BuildConfig.VERSION_NAME}  •  Bot ${Updater.versaoBot(this)}"
+        versoes.text = "App ${BuildConfig.VERSION_NAME}"
+        val atual = Updater.botAtual(this)
+        for (b in Updater.BOTS) linhasBots[b.id]?.text = (if (b.id == atual) "● " else "○ ") + b.nome + "   (versão: " + Updater.versaoDe(this, b.id) + ")"
         status.text = when {
-            BotService.instance?.runtime?.ativo == true -> "Bot rodando. Use a bolinha AoE por cima do jogo."
+            BotService.instance?.runtime?.ativo == true -> "Rodando: " + Updater.bot(Updater.botAtual(this)).nome + ". Use a bolinha por cima do jogo."
             !acc -> "Ligue a Acessibilidade para começar"
             !sob -> "Libere 'Exibir sobre outros apps'"
-            else -> "Pronto. Toque em INICIAR O BOT."
+            else -> "Pronto. Escolha o bot e toque em ▶ Play."
         }
         registro.text = Log.text().lines().takeLast(120).joinToString("\n")
     }
@@ -124,7 +145,7 @@ class MainActivity : Activity() {
     }
 
     private fun iniciar() {
-        if (TapService.instance == null) { msg("Ligue a Acessibilidade do Bot AoE primeiro"); startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return }
+        if (TapService.instance == null) { msg("Ligue a Acessibilidade do Bot primeiro"); startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); return }
         if (!Settings.canDrawOverlays(this)) { msg("Libere 'Exibir sobre outros apps' primeiro"); permSob.performClick(); return }
         val svc = BotService.instance
         if (svc != null && svc.temCaptura()) { svc.iniciarBot(); moveTaskToBack(true); return }
@@ -144,8 +165,10 @@ class MainActivity : Activity() {
             try {
                 val txt = contentResolver.openInputStream(data.data!!)!!.bufferedReader().readText()
                 if (txt.length < 100) throw Exception("arquivo muito pequeno")
-                Updater.arqBot(this).writeText(txt)
-                Updater.arqVer(this).writeText("importado " + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()))
+                val id = Updater.BOTS.firstOrNull { txt.contains(it.marca) }?.id ?: Updater.botAtual(this)
+                Updater.escolher(this, id)
+                Updater.arqBot(this, id).writeText(txt)
+                Updater.arqVer(this, id).writeText("importado " + java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()))
                 Thread { msg("Script importado." + (BotService.instance?.reiniciarDepoisDeAtualizar() ?: "")) }.start()
             } catch (e: Exception) { msg("Não consegui importar: ${e.message}") }
         }

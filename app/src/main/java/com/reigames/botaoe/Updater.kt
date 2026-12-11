@@ -17,8 +17,23 @@ object Updater {
     const val REPO = "suportereigames-droid/bot-aoe"
     private const val RAW = "https://raw.githubusercontent.com/$REPO/main/"
 
-    fun arqBot(c: Context) = File(c.filesDir, "aoe_bot.js")
-    fun arqVer(c: Context) = File(c.filesDir, "versao.txt")
+    // Bots disponíveis: id, nome, arquivo no GitHub, texto que tem que existir no arquivo (para conferir)
+    data class Bot(val id: String, val nome: String, val arquivo: String, val versao: String, val marca: String)
+    val BOTS = listOf(
+        Bot("aoe", "Age of Empires Mobile", "aoe_bot.js", "versao.txt", "Bot AoE"),
+        Bot("hayday", "Hay Day (tutorial)", "hayday_bot.js", "versao_hayday.txt", "Bot Hay Day")
+    )
+    fun bot(id: String) = BOTS.firstOrNull { it.id == id } ?: BOTS[0]
+    fun botAtual(c: Context): String = c.getSharedPreferences("bot", 0).getString("atual", "aoe") ?: "aoe"
+    fun escolher(c: Context, id: String) { c.getSharedPreferences("bot", 0).edit().putString("atual", id).apply() }
+
+    fun arqBot(c: Context, id: String = botAtual(c)) = File(c.filesDir, bot(id).arquivo)
+    fun arqVer(c: Context, id: String = botAtual(c)) = File(c.filesDir, bot(id).versao)
+    fun temBot(c: Context, id: String) = arqBot(c, id).exists() || id == "aoe"
+    fun versaoDe(c: Context, id: String): String {
+        val f = arqVer(c, id)
+        return if (f.exists()) f.readText().trim() else if (arqBot(c, id).exists()) "?" else if (id == "aoe") "do APK" else "não baixado"
+    }
 
     fun versaoBot(c: Context): String =
         if (arqVer(c).exists()) arqVer(c).readText().trim()
@@ -26,7 +41,8 @@ object Updater {
 
     fun codigoBot(c: Context): String =
         if (arqBot(c).exists()) arqBot(c).readText()
-        else c.assets.open("aoe_bot.js").bufferedReader().readText()
+        else if (botAtual(c) == "aoe") c.assets.open("aoe_bot.js").bufferedReader().readText()
+        else throw Exception("baixe o bot ${bot(botAtual(c)).nome} primeiro")
 
     private fun get(url: String): String {
         val con = URL(url).openConnection() as HttpURLConnection
@@ -38,14 +54,17 @@ object Updater {
     }
 
     /** Devolve a mensagem para mostrar. */
-    fun atualizarBot(c: Context): String {
-        val remota = get(RAW + "versao.txt?t=" + System.currentTimeMillis()).trim()
-        if (arqVer(c).exists() && arqVer(c).readText().trim() == remota) return "O bot já está na versão mais nova ($remota)"
-        val codigo = get(RAW + "aoe_bot.js?t=" + System.currentTimeMillis())
-        if (codigo.length < 1000 || !codigo.contains("Bot AoE")) throw Exception("o arquivo baixado parece inválido")
-        arqBot(c).writeText(codigo)
-        arqVer(c).writeText(remota)
-        return "Bot atualizado para a versão $remota." + (BotService.instance?.reiniciarDepoisDeAtualizar() ?: "")
+    fun atualizarBot(c: Context, id: String = botAtual(c)): String {
+        val b = bot(id)
+        val remota = try { get(RAW + b.versao + "?t=" + System.currentTimeMillis()).trim() } catch (_: Exception) { "?" }
+        if (remota != "?" && arqVer(c, id).exists() && arqVer(c, id).readText().trim() == remota && arqBot(c, id).exists())
+            return "O bot ${b.nome} já está na versão mais nova ($remota)"
+        val codigo = get(RAW + b.arquivo + "?t=" + System.currentTimeMillis())
+        if (codigo.length < 1000 || !codigo.contains(b.marca)) throw Exception("o arquivo baixado parece inválido")
+        arqBot(c, id).writeText(codigo)
+        arqVer(c, id).writeText(if (remota == "?") java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()) else remota)
+        val reinicia = if (id == botAtual(c)) (BotService.instance?.reiniciarDepoisDeAtualizar() ?: "") else ""
+        return "Bot ${b.nome} baixado/atualizado (versão ${arqVer(c, id).readText().trim()})." + reinicia
     }
 
     /** Procura APK novo. Se tiver, baixa e abre o instalador. */

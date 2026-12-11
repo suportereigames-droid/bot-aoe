@@ -55,8 +55,17 @@ class Native(private val rt: Runtime) {
     // ---------- tela e toques ----------
     fun hasCapture(): Boolean = rt.svc.temCaptura()
     fun capture(): Img = Img(rt.svc.capturar())
-    private fun acc(): TapService = TapService.instance ?: throw IllegalStateException("a Acessibilidade do Bot AoE está desligada")
+    private fun acc(): TapService = TapService.instance ?: throw IllegalStateException("a Acessibilidade do Bot está desligada")
     fun tap(x: Double, y: Double) { acc().tap(x.toFloat(), y.toFloat()) }
+    // pontos como texto "x1,y1,x2,y2,..." (mais seguro para passar do JavaScript)
+    fun arrastar(pts: String, hold: Double, ms: Double): Boolean {
+        val v = pts.split(",").mapNotNull { it.trim().toFloatOrNull() }.toFloatArray()
+        return acc().arrastar(v, hold.toLong(), ms.toLong())
+    }
+    fun pegar(x: Double, y: Double, hold: Double): Boolean = acc().pegar(x.toFloat(), y.toFloat(), hold.toLong())
+    fun moverPara(x: Double, y: Double, ms: Double): Boolean = acc().moverPara(x.toFloat(), y.toFloat(), ms.toLong())
+    fun soltar(): Boolean = acc().soltar()
+    fun escrever(t: String): Boolean = acc().escrever(t)
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
     fun marcarRodando(b: Boolean) { BotService.loopRodando = b }

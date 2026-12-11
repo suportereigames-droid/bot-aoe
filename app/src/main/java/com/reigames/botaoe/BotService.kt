@@ -52,7 +52,7 @@ class BotService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val pi = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val n = Notification.Builder(this, CANAL)
-            .setContentTitle("Bot AoE rodando")
+            .setContentTitle("Bot rodando")
             .setContentText("Toque para abrir")
             .setSmallIcon(R.drawable.ic_bot)
             .setOngoing(true)
@@ -80,7 +80,8 @@ class BotService : Service() {
 
     fun iniciarBot() {
         if (runtime?.ativo == true) { Log.i("O bot já está aberto"); return }
-        val codigo = Updater.codigoBot(this)
+        val codigo = try { Updater.codigoBot(this) } catch (e: Exception) { Log.i("Não deu para abrir: ${e.message}"); return }
+        Log.i("Abrindo o bot: " + Updater.bot(Updater.botAtual(this)).nome)
         runtime = Runtime(this).also { it.start(codigo) }
     }
 
