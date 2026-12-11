@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-12";
+var VERSAO_SCRIPT = "hayday-14";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -298,6 +298,59 @@ function caminhoCampo(img, S) {   // S = semente (coordenadas do print); devolve
   return pts;
 }
 
+// ---- Galinheiro (chão de terra clara com milho espalhado) ----
+// Acha o chão do galinheiro perto do item (ração ou cesto), em qualquer lugar da tela,
+// e faz voltas por cima dele várias vezes (assim passa em todas as galinhas).
+function ehTerraGalinheiro(img, x, y) {   // meia resolução
+  var c = images.pixel(img, x, y), r = colors.red(c), g = colors.green(c), b = colors.blue(c);
+  var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx != r || mx == mn || mx < 80 || mx > 190) return false;
+  var h = ((g - b) / (mx - mn)) * 30;
+  return h >= 15 && h <= 22 && (mx - mn) * 255 / mx > 110;
+}
+function caminhoGalinheiro(img, R) {
+  var hx = Math.round(R[0] / 2), hy = Math.round(R[1] / 2);
+  var x0 = Math.max(0, hx - 250), x1 = Math.min(MW - 1, hx + 450), y0 = Math.max(0, hy - 150), y1 = Math.min(MH - 5, hy + 300);
+  var G = {};
+  for (var y = y0 - (y0 % 6); y < y1; y += 6) for (var x = x0 - (x0 % 6); x < x1; x += 6) if (ehTerraGalinheiro(img, x, y)) G[x + "," + y] = 1;
+  var visto = {}, comps = [];
+  for (var k in G) {
+    if (visto[k]) continue;
+    var comp = [], pilha = [k]; visto[k] = 1;
+    while (pilha.length) {
+      var q = pilha.pop(), xy = q.split(","), qx = +xy[0], qy = +xy[1]; comp.push([qx, qy]);
+      for (var dx = -6; dx <= 6; dx += 6) for (var dy = -6; dy <= 6; dy += 6) {
+        var n = (qx + dx) + "," + (qy + dy);
+        if (G[n] && !visto[n]) { visto[n] = 1; pilha.push(n); }
+      }
+    }
+    var bx = [9999, 0, 9999, 0];
+    comp.forEach(function (c) { bx[0] = Math.min(bx[0], c[0]); bx[1] = Math.max(bx[1], c[0]); bx[2] = Math.min(bx[2], c[1]); bx[3] = Math.max(bx[3], c[1]); });
+    comps.push({ n: comp.length, b: bx });
+  }
+  comps.sort(function (a, b) { return b.n - a.n; });
+  if (!comps.length || comps[0].n < 40) return [];
+  // junta os pedaços do chão que ficaram separados (ex.: a etiqueta "Galinha com fome" cobre uma parte)
+  var B0 = comps[0].b, B = B0.slice(), larg = B0[1] - B0[0], alt = B0[3] - B0[2];
+  comps.slice(1).forEach(function (c) {
+    if (c.n < 15) return;
+    var perto = c.b[0] < B0[1] + 30 && c.b[1] > B0[0] - 30 && c.b[2] < B0[3] + 30 && c.b[3] > B0[2] - 30;
+    var cyc = (c.b[2] + c.b[3]) / 2, mesmaAltura = cyc >= B0[2] - 10 && cyc <= B0[3] + 10;
+    if (!perto || !mesmaAltura) return;
+    var N = [Math.min(B[0], c.b[0]), Math.max(B[1], c.b[1]), Math.min(B[2], c.b[2]), Math.max(B[3], c.b[3])];
+    if (N[1] - N[0] <= larg * 1.9 && N[3] - N[2] <= alt * 1.6) B = N;   // não deixa crescer demais (cerca, placa...)
+  });
+  var cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, rx = (B[1] - B[0]) / 2, ry = (B[3] - B[2]) / 2, pts = [];
+  // 4 voltas por cima do chão do galinheiro: grande, média, grande, pequena
+  [0.85, 0.55, 0.85, 0.3].forEach(function (f) {
+    for (var i = 0; i <= 12; i++) {
+      var ang = i * Math.PI / 6;
+      pts.push([Math.round((cx + Math.cos(ang) * rx * f) * 2), Math.round((cy + Math.sin(ang) * ry * f) * 2)]);
+    }
+  });
+  return pts;
+}
+
 // Construção vermelha = lugar errado
 // O objeto que está sendo colocado fica VERMELHO PURO quando o lugar não serve.
 // Olha só em volta do dedo (onde o objeto está), para não confundir com telhados vermelhos.
@@ -384,7 +437,11 @@ function fazerAlgo() {
     if ((p = acha(img, "pular"))) { toca(p); passo("Pular"); return true; }
     if ((p = acha(img, "simaqui"))) { toca(p); passo("Sim, aqui está"); return true; }
     if ((p = acha(img, "enviar"))) { toca(p); passo("Pedido: Enviar"); return true; }
-    if ((p = acha(img, "gratis") || acha(img, "gratis2") || acha(img, "gratis3"))) { toca(p); passo("Grátis"); return true; }
+    // Ração ainda na tela = ainda tem saco para dar: termina de alimentar antes do Grátis
+    // (o Grátis só funciona depois do último saco). Limite de 4 tentativas para não travar.
+    var racaoAntes = acha(img, "racao");
+    var segurarGratis = racaoAntes && (EST.racaoTent || 0) < 4;
+    if (!segurarGratis && (p = acha(img, "gratis") || acha(img, "gratis2") || acha(img, "gratis3"))) { EST.racaoTent = 0; salvarEst(); toca(p); passo("Grátis"); return true; }
     if (eFala(img)) {
       toca([1470, 620]); passo("Mensagem: toquei");
       if (EST.nome) { EST.falaFinal = (EST.falaFinal || 0) + 1; salvarEst(); }
@@ -455,21 +512,26 @@ function fazerAlgo() {
     }
     // ---- Fábricas: ração e pão no primeiro espaço "Vazio" ----
     // (só procura os espaços "Vazio" se tiver ração ou pão na tela: economiza tempo)
-    var temRacao = acha(img, "racao"), temPao = temRacao ? null : acha(img, "pao");
+    var temRacao = racaoAntes, temPao = temRacao ? null : acha(img, "pao");
     var vz = (temRacao || temPao) ? vazioEsquerda(img) : null;
     if (vz && (p = temRacao)) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo ração"); return true; }
     if (vz && (p = temPao)) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo pão"); return true; }
     // ---- Galinhas: ração por cima delas; depois o cesto para pegar os ovos ----
     var galinhas = [[-55, 431], [55, 375], [145, 431], [275, 375], [375, 431], [165, 465], [-55, 431]];
     if ((p = temRacao)) {
+      EST.racaoTent = (EST.racaoTent || 0) + 1; salvarEst();
+      var camG = caminhoGalinheiro(img, p);
       img.recycle(); img = null;
-      arrasta([p].concat(galinhas.map(function (o) { return [p[0] + o[0], p[1] + o[1]]; })), 450, 2200);
+      if (camG.length) arrasta([p].concat(camG), 400, 900 + camG.length * 70);
+      else { arrasta([p].concat(galinhas.map(function (o) { return [p[0] + o[0], p[1] + o[1]]; })), 450, 2200); log("Galinheiro: não achei o chão, usei a posição padrão"); }
       passo("Alimentando as galinhas");
       return true;
     }
     if ((p = acha(img, "cesto"))) {
+      var camO = caminhoGalinheiro(img, p);
       img.recycle(); img = null;
-      arrasta([p].concat(galinhas.map(function (o) { return [p[0] + o[0] + 185, p[1] + o[1] - 220]; })), 450, 2200);
+      if (camO.length) arrasta([p].concat(camO), 400, 900 + camO.length * 70);
+      else { arrasta([p].concat(galinhas.map(function (o) { return [p[0] + o[0] + 185, p[1] + o[1] - 220]; })), 450, 2200); log("Galinheiro: não achei o chão, usei a posição padrão"); }
       passo("Pegando os ovos");
       return true;
     }
