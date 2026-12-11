@@ -899,6 +899,7 @@ function fecharJanelas() {
   var tn = achaEmImg(img, "tentar", [400, 500, 640, 260]);
   var xj = achaEmImg(img, "xjan", [900, 0, 540, 400]) || achaEmImg(img, "xflag", [900, 0, 540, 400]);   // X de oferta/evento
   img.recycle();
+  if (xj && acha("usor")) xj = null;   // é a tela RECURSOS (Uso rápido) de uma tarefa: não fecha aqui
   if (xj) { log("Fechei uma janela de oferta/evento (X)"); toca(real(xj)); espera(1200, 1700); return; }
 
   // "Falhou ao conectar com o servidor" (jogo acabou de abrir ou caiu a internet): TENTAR DE NOVO
@@ -2421,6 +2422,21 @@ function treinar() {
   log("Treinando tropas");
   toca(tb);
   espera(2000, 3000);
+  // Faltou recurso e o jogo abriu a tela RECURSOS (com USO RÁPIDO): usa os itens e treina, em vez de fechar no X
+  if (CFG.usarItensT && acha("usor")) {
+    log("Treino: faltou recurso, usando o Uso rápido");
+    var ru2 = usarItensDeRecurso();
+    log("Itens de recurso (treino): " + ru2);
+    var tb2 = esperaAchar("treinb", 8);
+    if (tb2 && !custoTreinoVermelho()) {
+      toca(tb2); espera(2000, 3000);
+      if (!acha("treinb") && !acha("usor")) { sairDasTelas(); garantirMapa(); return "OK: treino iniciado (com itens de recurso)"; }
+    }
+    var xr2 = acha("cancel") || acha("xrec"); if (xr2) { toca(xr2); espera(1000, 1500); }
+    TREINO_PRECISA = lerCustoTreino(); salvarTreino();
+    voltarTela(); garantirMapa();
+    return "aguardando recursos para treinar (usei os itens e ainda faltou)";
+  }
   voltarTela();
   garantirMapa();
   return "OK: treino iniciado";
