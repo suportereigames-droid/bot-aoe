@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-8";
+var VERSAO_SCRIPT = "hayday-9";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -136,7 +136,43 @@ function eFala(img) {
   var f = px(img, 2200, 500);
   return f[0] < 120 && f[1] < 120 && f[2] < 120;
 }
+// Seta amarela pelo FORMATO (funciona com tela escura, seta balançando, qualquer lugar):
+// mancha amarela de 13–22 x 19–38 (em 390x180), mais larga embaixo (cabeça) e terminando em ponta.
+function setaPeloFormato(img) {
+  var W = 390, H = 180, p = images.resize(img, [W, H]), m = new Uint8Array(W * H);
+  for (var y = 0; y < H; y++) for (var x = 0; x < W; x++) {
+    var c = images.pixel(p, x, y), r = colors.red(c), g = colors.green(c), b = colors.blue(c);
+    if (r > 180 && g > 0.78 * r && b < 0.72 * r) m[y * W + x] = 1;
+  }
+  p.recycle();
+  var lab = new Int32Array(W * H), id = 0, melhor = null;
+  for (var i0 = 0; i0 < W * H; i0++) {
+    if (!m[i0] || lab[i0]) continue;
+    id++; var pil = [i0], pts = []; lab[i0] = id;
+    var x0 = W, x1 = 0, y0 = H, y1 = 0;
+    while (pil.length) {
+      var q = pil.pop(), qx = q % W, qy = (q - qx) / W; pts.push(q);
+      if (qx < x0) x0 = qx; if (qx > x1) x1 = qx; if (qy < y0) y0 = qy; if (qy > y1) y1 = qy;
+      for (var dy = -1; dy <= 1; dy++) for (var dx = -1; dx <= 1; dx++) {
+        var nx = qx + dx, ny = qy + dy; if (nx < 0 || ny < 0 || nx >= W || ny >= H) continue;
+        var n = ny * W + nx; if (m[n] && !lab[n]) { lab[n] = id; pil.push(n); }
+      }
+    }
+    var w = x1 - x0 + 1, h = y1 - y0 + 1;
+    if (w < 12 || w > 22 || h < 19 || h > 38 || y0 < 20) continue;
+    var fill = pts.length / (w * h); if (fill < 0.45 || fill > 0.6) continue;
+    var linhas = []; for (var k = 0; k < h; k++) linhas.push(0);
+    pts.forEach(function (q) { linhas[Math.floor(q / W) - y0]++; });
+    var mx = 0, mxi = 0; for (var k2 = 0; k2 < h; k2++) if (linhas[k2] > mx) { mx = linhas[k2]; mxi = k2; }
+    if (mxi / h < 0.5 || mxi / h > 0.75 || linhas[h - 1] >= 0.2 * mx) continue;
+    // ponta da seta: embaixo da mancha; toca um pouco abaixo (em cima do que ela aponta)
+    melhor = [(x0 + w / 2) * 6, (y1 + 1) * 6 + 70];
+  }
+  return melhor;
+}
 function achaSeta(img) {
+  var f = setaPeloFormato(img);
+  if (f) return f;
   var melhor = null;
   for (var i = 0; i < SETAS.length; i++) {
     var p = images.findImage(img, T[SETAS[i]], { threshold: CONF[SETAS[i]] || CONF_SETA });
