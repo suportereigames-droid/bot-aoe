@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-9";
+var VERSAO_SCRIPT = "hayday-10";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -418,12 +418,14 @@ function fazerAlgo() {
       return true;
     }
     // ---- Fábricas: ração e pão no primeiro espaço "Vazio" ----
-    var vz = vazioEsquerda(img);
-    if (vz && (p = acha(img, "racao"))) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo ração"); return true; }
-    if (vz && (p = acha(img, "pao"))) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo pão"); return true; }
+    // (só procura os espaços "Vazio" se tiver ração ou pão na tela: economiza tempo)
+    var temRacao = acha(img, "racao"), temPao = temRacao ? null : acha(img, "pao");
+    var vz = (temRacao || temPao) ? vazioEsquerda(img) : null;
+    if (vz && (p = temRacao)) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo ração"); return true; }
+    if (vz && (p = temPao)) { img.recycle(); img = null; arrasta([p, vz], 450, 1200); passo("Fazendo pão"); return true; }
     // ---- Galinhas: ração por cima delas; depois o cesto para pegar os ovos ----
     var galinhas = [[-55, 431], [55, 375], [145, 431], [275, 375], [375, 431], [165, 465], [-55, 431]];
-    if ((p = acha(img, "racao"))) {
+    if ((p = temRacao)) {
       img.recycle(); img = null;
       arrasta([p].concat(galinhas.map(function (o) { return [p[0] + o[0], p[1] + o[1]]; })), 450, 2200);
       passo("Alimentando as galinhas");
@@ -459,11 +461,12 @@ function abrirJogo() {
 function bot() {
   try {
     abrirJogo();
-    if (store.get("tutorialFeito", false)) log("(o tutorial já tinha terminado antes; começando de novo)");
-    EST = {}; salvarEst(); store.put("tutorialFeito", false);
+    // Se parou no meio, continua de onde estava (só zera se o tutorial já tinha terminado)
+    if (store.get("tutorialFeito", false)) { log("(o tutorial já tinha terminado antes; começando do zero)"); EST = {}; salvarEst(); store.put("tutorialFeito", false); }
     var parado = Date.now();
     while (rodando) {
-      var fez = fazerAlgo();
+      var t0 = Date.now(), fez = fazerAlgo(), dt = Date.now() - t0;
+      if (dt > 3000) console.log("(olhar a tela levou " + (dt / 1000).toFixed(1) + " s)");
       if (fez) {
         parado = Date.now();
         // Última tela: depois do nome, tocou na última mensagem → acabou
@@ -472,11 +475,11 @@ function bot() {
           var i3 = tela(), mais = eFala(i3); i3.recycle();
           if (!mais) { log("Tutorial terminado! Parando o bot."); store.put("tutorialFeito", true); break; }
         }
-        dorme(1400);
+        dorme(700);
       } else {
         if (!telaDeitada()) { if (Date.now() - parado > 15000) { log("Saiu do Hay Day: abrindo de novo"); abrirJogo(); parado = Date.now(); } dorme(1000); continue; }
         if (Date.now() - parado > 15000) { telaDesconhecida("não sei o que fazer nesta tela (15 s sem nada)"); parado = Date.now(); }
-        dorme(900);
+        dorme(250);
       }
     }
   } catch (e) {
