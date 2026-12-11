@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-34";
+var VERSAO_SCRIPT = "hayday-36";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -452,10 +452,18 @@ function procurarLugar(alvos, nome) {
   soltar(); log(nome + ": não achei lugar livre");
   return null;
 }
+// Tira um item da LOJA: segura um pouco e puxa primeiro para o LADO (direita), na mesma altura.
+// Se puxar na diagonal/para cima logo de cara, o jogo entende como rolar a lista e não pega o item.
+function pegarDaLoja(de) {
+  var r0 = real(de);
+  pegar(r0[0], r0[1], 1200);          // aperta e SEGURA parado em cima do item (1,2 s)
+  var r1 = real([de[0] + 380, de[1] + 10]);
+  moverPara(r1[0], r1[1], 500);       // só depois arrasta
+  dorme(150);
+}
 // Coloca uma construção: arrasta da loja até o alvo; se ficar vermelha, testa lugares em volta antes de soltar
 function colocarConstrucao(de, alvo, nome) {
-  var r0 = real(de);
-  pegar(r0[0], r0[1], 450);
+  pegarDaLoja(de);
   var alvos = [alvo].concat([[90, -30], [-90, 30], [180, -60], [-180, 60], [0, 90], [0, -90]].map(function (d) { return [alvo[0] + d[0], alvo[1] + d[1]]; }));
   return procurarLugar(alvos, nome);
 }
@@ -578,14 +586,14 @@ function fazerAlgo() {
       // 1º campo: lugar padrão (ou vizinhos dele). 2º e 3º: do lado do campo anterior.
       var ant = EST.campoPos;
       var alvos = (n == 0 || !ant) ? [CAMPOS[0]].concat(vizinhos(CAMPOS[0], 1)) : vizinhos(ant, 1).concat(vizinhos(ant, 2));
-      var r0 = real([220, 280]); pegar(r0[0], r0[1], 450);
+      pegarDaLoja([220, 280]);
       var pos = procurarLugar(alvos, "Campo " + (n + 1));
       if (pos) { EST.campos = n + 1; EST.campoPos = pos; salvarEst(); }
       return true;
     }
     if (acha(img, "animais")) {
       img.recycle(); img = null;
-      arrasta([[260, 250], [1580, 460]], 450, 1400);
+      pegarDaLoja([260, 250]); var rg = real([1580, 460]); moverPara(rg[0], rg[1], 700); dorme(250); soltar();
       passo("Galinha colocada no galinheiro");
       return true;
     }
