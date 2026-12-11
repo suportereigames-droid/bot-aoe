@@ -68,7 +68,10 @@ class BotService : Service() {
             val mpm = getSystemService(MediaProjectionManager::class.java)
             projection = mpm.getMediaProjection(code, data)
             projection?.registerCallback(object : MediaProjection.Callback() {
-                override fun onStop() { Log.i("Captura de tela encerrada"); liberar(); projection = null }
+                override fun onStop() {
+                    liberar(); projection = null
+                    aviso("A captura de tela foi encerrada pelo Android. Toque em ▶ Play de novo no app Bot.")
+                }
             }, Handler(Looper.getMainLooper()))
             Log.i("Captura de tela liberada")
         }
@@ -120,16 +123,31 @@ class BotService : Service() {
         ultima?.release(); ultima = null
     }
 
-    /** Garante que a tela virtual tem o tamanho/orientação atuais. */
+    /** Só troca o "papel" onde a tela é desenhada (o leitor), sem soltar a tela virtual. */
+    private fun soltarLeitor() {
+        try { reader?.close() } catch (_: Exception) {}
+        reader = null
+        ultima?.release(); ultima = null
+    }
+
+    /** Garante que a tela virtual tem o tamanho/orientação atuais.
+     *  No Android 14+ a tela virtual só pode ser criada UMA vez por permissão de captura:
+     *  quando o celular gira (o jogo abre deitado), ela é redimensionada, nunca recriada. */
     private fun prepararDisplay() {
         val p = projection ?: throw IllegalStateException("sem permissão de captura de tela")
         val dm = metricas()
-        if (display != null && dm.widthPixels == capW && dm.heightPixels == capH) return
-        liberar()
+        val d = display
+        if (d != null && reader != null && dm.widthPixels == capW && dm.heightPixels == capH) return
         capW = dm.widthPixels; capH = dm.heightPixels
+        soltarLeitor()
         reader = ImageReader.newInstance(capW, capH, PixelFormat.RGBA_8888, 2)
-        display = p.createVirtualDisplay("botaoe", capW, capH, dm.densityDpi,
-            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, Handler(Looper.getMainLooper()))
+        if (d == null) {
+            display = p.createVirtualDisplay("botaoe", capW, capH, dm.densityDpi,
+                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, reader!!.surface, null, Handler(Looper.getMainLooper()))
+        } else {
+            d.resize(capW, capH, dm.densityDpi)
+            d.surface = reader!!.surface
+        }
         Thread.sleep(400)
     }
 
@@ -146,8 +164,8 @@ class BotService : Service() {
             if (img == null) {
                 val u = ultima
                 if (u != null) return u.clone()
-                // Sem imagem nova e sem cópia: recria a tela virtual e tenta mais uma vez
-                liberar(); prepararDisplay()
+                // Sem imagem nova e sem cópia: troca o leitor (sem recriar a tela virtual) e tenta mais uma vez
+                soltarLeitor(); prepararDisplay()
                 for (i in 0 until 40) {
                     img = reader!!.acquireLatestImage()
                     if (img != null) break

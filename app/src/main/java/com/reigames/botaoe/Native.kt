@@ -180,7 +180,7 @@ class Native(private val rt: Runtime) {
     fun launch(p: String) {
         val i = c.packageManager.getLaunchIntentForPackage(p)
         if (i == null) { Log.i("Não achei o app $p para abrir"); return }
-        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)   // só traz o jogo para frente (não reinicia se já estiver aberto)
         // Abre pelo serviço de acessibilidade quando der (o Android deixa ele abrir apps com o bot em segundo plano)
         val ctx: android.content.Context = TapService.instance ?: c
         try { ctx.startActivity(i) } catch (e: Exception) { Log.i("Não consegui abrir o jogo: $e") }
