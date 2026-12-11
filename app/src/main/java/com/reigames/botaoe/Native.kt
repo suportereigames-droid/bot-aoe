@@ -221,10 +221,21 @@ class Native(private val rt: Runtime) {
     fun uiRun(fn: Function) = rt.naUi(fn)
 
     // ---------- janelas flutuantes ----------
+    /** Contexto preso à tela do CELULAR (display 0). Com o Samsung DeX ligado, sem isso as janelas
+     *  flutuantes podem ir parar no monitor do DeX em vez da tela do celular. */
+    private fun ctxTelaCelular(): Context {
+        return try {
+            val dm = c.getSystemService(android.hardware.display.DisplayManager::class.java)
+            val d = dm.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return c
+            val dc = c.createDisplayContext(d)
+            if (Build.VERSION.SDK_INT >= 30) dc.createWindowContext(android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null) else dc
+        } catch (e: Exception) { Log.i("Tela do celular: usando o padrão ($e)"); c }
+    }
+
     fun winCreate(xml: String): XmlUi.Janela {
         var j: XmlUi.Janela? = null
         val latch = java.util.concurrent.CountDownLatch(1)
-        rt.main.post { try { j = XmlUi.criar(c, xml, rt) } catch (e: Exception) { Log.i("Erro no pop-up: $e") } finally { latch.countDown() } }
+        rt.main.post { try { j = XmlUi.criar(ctxTelaCelular(), xml, rt) } catch (e: Exception) { Log.i("Erro no pop-up: $e") } finally { latch.countDown() } }
         latch.await()
         val jj = j ?: throw IllegalStateException("não consegui criar o pop-up (permissão de sobrepor apps?)")
         janelas.add(jj)
