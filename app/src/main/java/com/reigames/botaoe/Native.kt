@@ -27,7 +27,17 @@ import java.util.concurrent.CopyOnWriteArrayList
 class Img(var mat: Mat) {
     fun getWidth(): Int = mat.cols()
     fun getHeight(): Int = mat.rows()
-    fun recycle() { mat.release() }
+    // Cópia em RGB guardada: converte UMA vez (antes convertia a cada busca de imagem, o que deixava tudo lento)
+    private var rgbCache: Mat? = null
+    fun rgbMat(): Mat {
+        val c = rgbCache
+        if (c != null) return c
+        val o = Mat()
+        if (mat.channels() == 4) Imgproc.cvtColor(mat, o, Imgproc.COLOR_RGBA2RGB) else mat.copyTo(o)
+        rgbCache = o
+        return o
+    }
+    fun recycle() { rgbCache?.release(); rgbCache = null; mat.release() }
 }
 
 /** Funções que o prelude.js expõe ao script com nomes do AutoX. */
@@ -110,12 +120,44 @@ class Native(private val rt: Runtime) {
     private fun melhor(img: Img, tpl: Img, x: Double, y: Double, w: Double, h: Double): DoubleArray? {
         val r = regiao(img, x, y, w, h)
         if (r.width < tpl.getWidth() || r.height < tpl.getHeight()) return null
-        val sub = rgb(img.mat.submat(r)); val t = rgb(tpl.mat)
+        val sub = img.rgbMat().submat(r); val t = tpl.rgbMat()
         val res = Mat()
         Imgproc.matchTemplate(sub, t, res, Imgproc.TM_CCOEFF_NORMED)
         val mm = Core.minMaxLoc(res)
-        sub.release(); t.release(); res.release()
+        sub.release(); res.release()
         return doubleArrayOf(mm.maxLoc.x + r.x, mm.maxLoc.y + r.y, mm.maxVal)
+    }
+    /** Seta amarela do tutorial pelo FORMATO (rápido, feito aqui no app em vez do script).
+     *  Devolve a ponta da seta [x, y] nas coordenadas de img, ou null. */
+    fun setaAmarela(img: Img): DoubleArray? {
+        val W = 390; val H = 180
+        val small = Mat(); Imgproc.resize(img.mat, small, Size(W.toDouble(), H.toDouble()), 0.0, 0.0, Imgproc.INTER_AREA)
+        val ch = small.channels()
+        val buf = ByteArray(W * H * ch); small.get(0, 0, buf); small.release()
+        val mb = ByteArray(W * H)
+        for (i in 0 until W * H) {
+            val r = buf[i * ch].toInt() and 255; val g = buf[i * ch + 1].toInt() and 255; val b = buf[i * ch + 2].toInt() and 255
+            if (r > 180 && g > 0.78 * r && b < 0.72 * r) mb[i] = 1
+        }
+        val mask = Mat(H, W, CvType.CV_8UC1); mask.put(0, 0, mb)
+        val lab = Mat(); val st = Mat(); val cen = Mat()
+        val n = Imgproc.connectedComponentsWithStats(mask, lab, st, cen, 8, CvType.CV_32S)
+        val la = IntArray(W * H); lab.get(0, 0, la)
+        var res: DoubleArray? = null
+        for (i in 1 until n) {
+            val x = st.get(i, 0)[0].toInt(); val y = st.get(i, 1)[0].toInt()
+            val w = st.get(i, 2)[0].toInt(); val h = st.get(i, 3)[0].toInt(); val area = st.get(i, 4)[0]
+            if (w < 12 || w > 22 || h < 19 || h > 38 || y < 20) continue
+            val fill = area / (w * h); if (fill < 0.45 || fill > 0.6) continue
+            val linhas = IntArray(h)
+            for (yy in 0 until h) for (xx in x until x + w) if (la[(y + yy) * W + xx] == i) linhas[yy]++
+            var mx = 0; var mxi = 0
+            for (k in 0 until h) if (linhas[k] > mx) { mx = linhas[k]; mxi = k }
+            if (mxi.toDouble() / h < 0.5 || mxi.toDouble() / h > 0.75 || linhas[h - 1] >= 0.2 * mx) continue
+            res = doubleArrayOf((x + w / 2.0) * img.getWidth() / W, (y + h).toDouble() * img.getHeight() / H)
+        }
+        mask.release(); lab.release(); st.release(); cen.release()
+        return res
     }
     fun findImage(img: Img, tpl: Img, thr: Double, x: Double, y: Double, w: Double, h: Double): DoubleArray? {
         val m = melhor(img, tpl, x, y, w, h) ?: return null
