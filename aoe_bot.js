@@ -1977,6 +1977,7 @@ function esperarListaParar() {
 }
 function rolarAteSecao(secao) {
   function achou() {
+    esperarListaParar();   // com a lista deslizando o título passa sem ser visto
     var img = tela(), h = achaEmImg(img, secao, [300, 60, 760, 800]);
     img.recycle();
     return h;
