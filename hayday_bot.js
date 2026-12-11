@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-14";
+var VERSAO_SCRIPT = "hayday-15";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -613,7 +613,7 @@ function atualizarBolha() {
   });
 }
 function mostrarPainel() {
-  ui.run(function () { esconder(bolha); painel.cartao.setVisibility(4); exibir(painel); });
+  ui.run(function () { esconder(bolha); bolhaVisivel = false; painel.cartao.setVisibility(4); exibir(painel); });
   setTimeout(function () {
     ui.run(function () {
       var t = telaAtual(), w = painel.getWidth(), h = painel.getHeight();
@@ -622,8 +622,17 @@ function mostrarPainel() {
     setTimeout(function () { ui.run(function () { painel.cartao.setVisibility(0); }); }, 60);
   }, 200);
 }
+// A bolinha fica na borda esquerda, no meio da altura. Quando a tela gira (o jogo abre deitado),
+// ela é recolocada no meio de novo (antes ficava fora da tela).
+var bolhaVisivel = false, telaBolha = "";
+function posicionarBolha() {
+  var t = telaAtual();
+  telaBolha = t.w + "x" + t.h;
+  var h = 0; try { h = bolha.getHeight(); } catch (e) {}
+  bolha.setPosition(0, Math.max(0, Math.round(t.h * 0.5 - h / 2)));
+}
 function minimizar() {
-  ui.run(function () { esconder(painel); exibir(bolha); var t = telaAtual(); bolha.setPosition(0, Math.round(t.h * 0.5)); });
+  ui.run(function () { esconder(painel); exibir(bolha); bolhaVisivel = true; posicionarBolha(); });
 }
 function tentarIniciar() {
   if (botThread && botThread.isAlive()) { toast("Ainda parando, tente de novo"); return; }
@@ -649,4 +658,9 @@ setTimeout(function () { ui.run(function () { toast("Bot Hay Day: começando"); 
 setTimeout(function () {
   try { console.log("Bot Hay Day: bolinha " + bolha.getWidth() + "x" + bolha.getHeight() + " em " + bolha.getX() + "," + bolha.getY() + " · tela " + telaAtual().w + "x" + telaAtual().h); } catch (e) { console.log("Bot Hay Day: erro ao medir a bolinha: " + e); }
 }, 3000);
-setInterval(function () {}, 60000);   // mantém o script vivo
+// Confere a cada 1 s se a tela girou; se girou, traz a bolinha de volta para o meio da esquerda
+setInterval(function () {
+  ui.run(function () {
+    try { var t = telaAtual(); if (bolhaVisivel && (t.w + "x" + t.h) != telaBolha) posicionarBolha(); } catch (e) {}
+  });
+}, 1000);   // (também mantém o script vivo)
