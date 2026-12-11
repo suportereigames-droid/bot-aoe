@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-2";
+var VERSAO_SCRIPT = "hayday-3";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -338,10 +338,10 @@ function fazerAlgo() {
 function noJogo() { var p = ""; try { p = currentPackage(); } catch (e) {} return p.indexOf("hayday") >= 0; }
 function abrirJogo() {
   if (noJogo()) { status("Hay Day já está aberto. Começando..."); dorme(2000); return; }
-  status("Abrindo o Hay Day...");
+  status("Abrindo o Hay Day..."); toast("Abrindo o Hay Day...");
   try { app.launch(PACOTE_JOGO); } catch (e) { log("Não consegui abrir o Hay Day: " + e); }
   for (var i = 0; i < 30 && !noJogo(); i++) dorme(1000);
-  if (!noJogo()) log("O Hay Day não abriu sozinho. Abra o jogo que eu continuo.");
+  if (!noJogo()) { log("O Hay Day não abriu sozinho. Abra o jogo que eu continuo."); toast("Abra o Hay Day que eu continuo"); }
   else { status("Hay Day aberto, esperando carregar..."); dorme(8000); }
 }
 
@@ -426,6 +426,10 @@ ui.run(function () {
 });
 var AUTO = false;
 try { AUTO = app.autoIniciar ? app.autoIniciar() : false; } catch (e) {}
-if (AUTO) setTimeout(function () { ui.run(function () { log("Bot atualizado: voltando a rodar sozinho"); tentarIniciar(); }); }, 800);
-else setTimeout(mostrarPainel, 300);
+// Play já começa sozinho: abre o Hay Day e faz o tutorial. A bolinha (canto esquerdo) abre o painel para pausar.
+setTimeout(function () { ui.run(function () { toast("Bot Hay Day: começando"); tentarIniciar(); }); }, 800);
+// Diagnóstico: mostra no registro se as janelas aparecem de verdade na tela
+setTimeout(function () {
+  try { console.log("Bot Hay Day: bolinha " + bolha.getWidth() + "x" + bolha.getHeight() + " em " + bolha.getX() + "," + bolha.getY() + " · tela " + telaAtual().w + "x" + telaAtual().h); } catch (e) { console.log("Bot Hay Day: erro ao medir a bolinha: " + e); }
+}, 3000);
 setInterval(function () {}, 60000);   // mantém o script vivo
