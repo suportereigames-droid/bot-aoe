@@ -1964,6 +1964,17 @@ function listaParada(antes, depois) {
   pedaco.recycle();
   return p && Math.abs(p.y - 250) < 8;
 }
+// Espera a lista parar de deslizar (depois de arrastar ela continua andando um pouco).
+// Tocar com a lista andando só PARA a lista, não aperta o botão.
+function esperarListaParar() {
+  for (var k = 0; k < 6; k++) {
+    var a = tela(); sleep(350); var b = tela();
+    var parou = listaParada(a, b);
+    a.recycle(); b.recycle();
+    if (parou) return true;
+  }
+  return false;
+}
 function rolarAteSecao(secao) {
   function achou() {
     var img = tela(), h = achaEmImg(img, secao, [300, 60, 760, 800]);
@@ -1997,8 +2008,13 @@ function rolarAteSecao(secao) {
 function irDaSecao(secao) {
   irDaSecao.desceu = false;
   irDaSecao.resgatou = 0;
-  if (!rolarAteSecao(secao)) { console.log("Não achei a seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO")); return null; }
+  if (!rolarAteSecao(secao)) {
+    console.log("Não achei a seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO"));
+    telaDesconhecida("Filas: não achei a seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO"));
+    return null;
+  }
   for (var tent = 0; tent < 6; tent++) {
+    esperarListaParar();
     var img = tela();
     var h = achaEmImg(img, secao, [300, 60, 760, 800]);
     if (!h) {
@@ -2186,7 +2202,12 @@ function construir() {
   toca(real(ir));
   espera(2500, 3500);
   var aprp = esperaAchar("aprp", 6);
-  if (!aprp) { garantirMapa(); return "falhou: não apareceu APRIMORAR depois do Ir"; }
+  if (!aprp && (acha("hConst") || acha("chev"))) {   // ainda nas filas: o toque no Ir não pegou
+    log("Construção: o Ir não respondeu, procurando de novo e tocando");
+    var irc = irDaSecao("hConst");
+    if (irc) { toca(real(irc)); espera(2500, 3500); aprp = esperaAchar("aprp", 6); }
+  }
+  if (!aprp) { telaDesconhecida("Construção: depois do Ir não apareceu APRIMORAR"); garantirMapa(); return "falhou: não apareceu APRIMORAR depois do Ir"; }
   toca(aprp);
   espera(1800, 2500);
   // Espera aparecer APRIMORAR (tem recurso) ou OBTER MAIS (falta recurso)
@@ -2336,12 +2357,16 @@ function treinar() {
   toca(real(ir));
   espera(2500, 3500);
   var tp = esperaAchar("trpop", 6);
-  if (!tp && acha("hTrein")) {   // o jogo ignorou o toque no Ir (ainda está nas filas): toca de novo
-    log("Treino: o Ir não respondeu, tocando de novo");
-    toca(real(ir)); espera(2500, 3500);
-    tp = esperaAchar("trpop", 6);
+  if (!tp && (acha("hTrein") || acha("chev"))) {   // ainda está nas filas: o toque no Ir não pegou. Acha o Ir de novo e toca
+    log("Treino: o Ir não respondeu, procurando de novo e tocando");
+    var ir2 = irDaSecao("hTrein");
+    if (ir2) { toca(real(ir2)); espera(2500, 3500); tp = esperaAchar("trpop", 6); }
   }
-  if (!tp) { garantirMapa(); return "falhou: não apareceu TREINAR no quartel"; }
+  if (!tp) {
+    // Print AGORA (antes de voltar ao mapa), para ver onde o Ir levou
+    telaDesconhecida("Treino: depois do Ir não apareceu o botão TREINAR");
+    garantirMapa(); return "falhou: não apareceu TREINAR no quartel (print em aoe_bot/telas)";
+  }
   toca(tp);
   espera(2000, 3000);
   var tb = esperaAchar("treinb", 6);
