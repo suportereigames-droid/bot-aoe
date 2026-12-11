@@ -2327,8 +2327,10 @@ function treinar() {
     // Resgatou e a lista ficou bagunçada: sai e abre a tela de filas de novo (aí o Inativo aparece certinho)
     log("Resgatei " + irDaSecao.resgatou + ", saindo e abrindo as filas de novo para treinar");
     voltarTela(); espera(1200, 1800);
-    var f2 = abrirFilas();
-    if (f2) { fecharLista(); toca(real(f2.pos)); espera(1500, 2200); ir = irDaSecao("hTrein"); }
+    abrirFilas.forcarEm["treino"] = 0;   // pode tocar no canto de novo mesmo com outro ícone (ex.: hospital)
+    var f2 = abrirFilas("treino");
+    if (f2 && f2.forcado) { if (!abrirFilasForcado()) ir = irDaSecao("hTrein"); }
+    else if (f2) { fecharLista(); toca(real(f2.pos)); espera(1500, 2200); ir = irDaSecao("hTrein"); }
   }
   if (!ir) { voltarTela(); return "nenhuma fila de treino livre (seção TREINAMENTO sem linha Inativo)"; }
   toca(real(ir));
@@ -2891,7 +2893,10 @@ function bot() {
         if (/martelo/.test(rt)) proxConst = 0;   // ícone do martelo: a construção vem primeiro
         proxTreino = Date.now() + Math.max(3, CFG.intervaloTreino) * 60000;
         // Resgatou mas não conseguiu treinar agora: tenta de novo em 1 min (não espera os 30 min)
-        if (treinar.resgatou > 0 && !/^OK/.test(rt) && !/aguardando|sem recursos/.test(rt)) { proxTreino = Date.now() + 60000; console.log("(resgatei tropas: treino de novo em 1 min)"); }
+        if (treinar.resgatou > 0 && !/^OK/.test(rt) && !/aguardando|sem recursos/.test(rt)) {
+          proxTreino = Date.now() + 60000; abrirFilas.forcarEm["treino"] = 0;   // na volta, toca no canto mesmo com outro ícone
+          console.log("(resgatei tropas: treino de novo em 1 min)");
+        }
       }
       if (CFG.teste) { log("Modo teste: parando"); break; }
       if (falhas >= MAX_FALHAS) {
