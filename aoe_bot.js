@@ -1983,10 +1983,11 @@ function rolarAteSecao(secao) {
     return h;
   }
   function puxa(dir) {   // "cima" = mostra o que está em cima; devolve false se a lista já estava no fim
-    var antes = tela(), x = 1000 * fator, a = 250 * fator, b = 750 * fator;
-    if (dir == "cima") swipe(x, a, x + random(-5, 5), b, random(450, 650));
-    else swipe(x, b, x + random(-5, 5), a, random(450, 650));
-    espera(900, 1300);
+    // Arrasto LENTO e curto (uns 350 px): rápido o jogo "joga" a lista longe e o título passa direto sem aparecer
+    var antes = tela(), x = 1000 * fator, a = 300 * fator, b = 650 * fator;
+    if (dir == "cima") swipe(x, a, x + random(-5, 5), b, random(1300, 1600));
+    else swipe(x, b, x + random(-5, 5), a, random(1300, 1600));
+    espera(700, 1000);
     var depois = tela(), parou = listaParada(antes, depois);
     antes.recycle(); depois.recycle();
     return !parou;
@@ -1995,7 +1996,7 @@ function rolarAteSecao(secao) {
   // Primeiro sobe até o começo da lista, depois desce até o fim; para assim que a lista não mexe mais
   var dirs = ["cima", "baixo"];
   for (var d = 0; d < 2 && !h; d++) {
-    for (var i = 0; i < 6 && !h; i++) {
+    for (var i = 0; i < 10 && !h; i++) {   // arrastos menores: mais passos
       var mexeu = puxa(dirs[d]);
       h = achou();
       if (!mexeu) break;
@@ -2003,7 +2004,7 @@ function rolarAteSecao(secao) {
   }
   if (!h) return false;
   // se o título ficou muito embaixo, sobe um pouco para ver as linhas da seção
-  if (h[1] > 600) { var x2 = 1000 * fator; swipe(x2, 650 * fator, x2, 250 * fator, random(450, 650)); espera(900, 1300); }
+  if (h[1] > 600) { var x2 = 1000 * fator; swipe(x2, 650 * fator, x2, 300 * fator, random(1300, 1600)); espera(900, 1300); }
   return true;
 }
 function irDaSecao(secao) {
@@ -2049,7 +2050,7 @@ function irDaSecao(secao) {
     // A seção continua para baixo da tela (não apareceu o próximo título): desce um pouco e olha de novo (1 vez)
     if (!prox && !outro && !irDaSecao.desceu) {
       irDaSecao.desceu = true;
-      var xs = 1000 * fator; swipe(xs, 700 * fator, xs + random(-5, 5), 400 * fator, random(450, 650)); espera(900, 1300);
+      var xs = 1000 * fator; swipe(xs, 700 * fator, xs + random(-5, 5), 400 * fator, random(1300, 1600)); espera(900, 1300);
       continue;
     }
     return null;
