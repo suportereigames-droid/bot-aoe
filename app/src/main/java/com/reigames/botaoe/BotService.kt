@@ -81,9 +81,15 @@ class BotService : Service() {
     fun iniciarBot() {
         // Play de novo com o bot já aberto: fecha e abre de novo (assim a janelinha sempre aparece)
         if (runtime?.ativo == true) { Log.i("Reabrindo o bot..."); pararBot(); try { Thread.sleep(600) } catch (_: Exception) {} }
-        val codigo = try { Updater.codigoBot(this) } catch (e: Exception) { Log.i("Não deu para abrir: ${e.message}"); return }
-        Log.i("Abrindo o bot: " + Updater.bot(Updater.botAtual(this)).nome)
+        val codigo = try { Updater.codigoBot(this) } catch (e: Exception) { aviso("Não deu para abrir: ${e.message}"); return }
+        aviso("Abrindo o bot: " + Updater.bot(Updater.botAtual(this)).nome)
         runtime = Runtime(this).also { it.start(codigo) }
+    }
+
+    /** Mostra a mensagem na tela (toast) além de guardar no registro: o app fica escondido quando o bot roda. */
+    fun aviso(m: String) {
+        Log.i(m)
+        Handler(Looper.getMainLooper()).post { try { android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show() } catch (_: Exception) {} }
     }
 
     fun pararBot() { runtime?.stop(); runtime = null }

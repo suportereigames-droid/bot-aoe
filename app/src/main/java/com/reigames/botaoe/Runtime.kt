@@ -80,7 +80,7 @@ class Runtime(val svc: BotService) {
                     null
                 }
             } catch (e: Throwable) {
-                if (ativo && causaNaoParado(e)) { Log.i("Erro no script: " + msgErro(e)); stop() }
+                if (ativo && causaNaoParado(e)) { svc.aviso("Erro no script: " + msgErro(e)); }
             }
         }
         threads.add(t)
@@ -106,7 +106,7 @@ class Runtime(val svc: BotService) {
         return try {
             factory.call { cx -> fn.call(cx, scope, scope, args.map { Context.javaToJS(it, scope) }.toTypedArray()) }
         } catch (e: Throwable) {
-            if (ativo && causaNaoParado(e)) Log.i("Erro no script: " + msgErro(e))
+            if (ativo && causaNaoParado(e)) svc.aviso("Erro no script: " + msgErro(e))
             null
         }
     }
