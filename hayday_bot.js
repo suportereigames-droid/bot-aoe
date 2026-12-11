@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-7";
+var VERSAO_SCRIPT = "hayday-8";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -213,6 +213,54 @@ function contaCor(img, x0, y0, x1, y1) {
   }
   return n;
 }
+// ---- Campos vazios (terra marrom com listras) ----
+// A terra dos campos é marrom-avermelhada E listrada (claro/escuro). A estrada é marrom mais alaranjada e lisa,
+// e a grama é verde: nenhuma das duas entra. Procura perto da semente e pega o maior pedaço de campo.
+function ehCampo(img, x, y) {   // x, y em meia resolução
+  var ok = 0, vmax = 0, vmin = 999;
+  for (var d = 0; d <= 6; d += 2) {
+    if (y + d >= MH) return false;
+    var c = images.pixel(img, x, y + d), r = colors.red(c), g = colors.green(c), b = colors.blue(c);
+    var mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    if (mx > vmax) vmax = mx; if (mx < vmin) vmin = mx;
+    if (mx == 0 || mx != r || mx == mn) continue;
+    var h = ((g - b) / (mx - mn)) * 30; if (h < 0) h += 180;
+    if (h <= 14 && (mx - mn) * 255 / mx > 150) ok++;
+  }
+  return ok >= 3 && vmax - vmin > 22;
+}
+function caminhoCampo(img, S) {   // S = semente (coordenadas do print); devolve pontos para arrastar
+  var hx = Math.round(S[0] / 2), hy = Math.round(S[1] / 2);
+  var x0 = Math.max(0, hx - 150), x1 = Math.min(MW - 1, hx + 450), y0 = Math.max(0, hy - 75), y1 = Math.min(MH - 8, hy + 250);
+  var G = {};
+  for (var y = y0 - (y0 % 8); y < y1; y += 8) for (var x = x0 - (x0 % 8); x < x1; x += 8) if (ehCampo(img, x, y)) G[x + "," + y] = 1;
+  var visto = {}, maior = [];
+  for (var k in G) {
+    if (visto[k]) continue;
+    var comp = [], pilha = [k]; visto[k] = 1;
+    while (pilha.length) {
+      var q = pilha.pop(), xy = q.split(","), qx = +xy[0], qy = +xy[1]; comp.push([qx, qy]);
+      for (var dx = -8; dx <= 8; dx += 8) for (var dy = -8; dy <= 8; dy += 8) {
+        var n = (qx + dx) + "," + (qy + dy);
+        if (G[n] && !visto[n]) { visto[n] = 1; pilha.push(n); }
+      }
+    }
+    if (comp.length > maior.length) maior = comp;
+  }
+  if (maior.length < 20) return [];
+  var linhas = {};
+  maior.forEach(function (c) { (linhas[c[1]] = linhas[c[1]] || []).push(c[0]); });
+  var ys = Object.keys(linhas).map(Number).sort(function (a, b) { return a - b; }), pts = [], n2 = 0;
+  for (var i = 1; i < ys.length - 1; i += 2) {
+    var xs = linhas[ys[i]], a = Math.min.apply(null, xs), b = Math.max.apply(null, xs);
+    if (b - a < 16) continue;
+    var seg = [[a * 2 + 20, ys[i] * 2 + 6], [b * 2 - 20, ys[i] * 2 + 6]];
+    if (n2++ % 2) seg.reverse();
+    pts.push(seg[0], seg[1]);
+  }
+  return pts;
+}
+
 // Construção vermelha = lugar errado
 function vermelhoEm(img, p) {
   var n = 0;
@@ -314,17 +362,22 @@ function fazerAlgo() {
     }
     // ---- Plantar ----
     if ((p = acha(img, "milho"))) {
+      var camM = caminhoCampo(img, p);
       img.recycle(); img = null;
-      var F1 = [p[0] + 345, p[1] + 260];
-      arrasta([p, F1, [F1[0] + 140, F1[1] + 70], F1, [F1[0] - 120, F1[1] + 70]], 450, 2200);
+      if (camM.length) arrasta([p].concat(camM), 450, 1200 + camM.length * 250);
+      else { var F1 = [p[0] + 345, p[1] + 260]; arrasta([p, F1, [F1[0] + 140, F1[1] + 70], F1, [F1[0] - 120, F1[1] + 70]], 450, 2200); log("Milho: não achei os campos, usei a posição padrão"); }
       passo("Plantando milho");
       return true;
     }
     if ((p = acha(img, "trigo"))) {
+      var camT = caminhoCampo(img, p);
       img.recycle(); img = null;
-      var L = [p[0] + 35, p[1] + 275], LT = [420, -195], LB = [300, 118];
-      function P(a, b) { return [L[0] + a * LT[0] + b * LB[0], L[1] + a * LT[1] + b * LB[1]]; }
-      arrasta([p, P(0.1, 0.25), P(0.9, 0.25), P(0.9, 0.75), P(0.1, 0.75)], 450, 2400);
+      if (camT.length) arrasta([p].concat(camT), 450, 1200 + camT.length * 250);
+      else {
+        var L = [p[0] + 35, p[1] + 275], LT = [420, -195], LB = [300, 118];
+        var P = function (a, b) { return [L[0] + a * LT[0] + b * LB[0], L[1] + a * LT[1] + b * LB[1]]; };
+        arrasta([p, P(0.1, 0.25), P(0.9, 0.25), P(0.9, 0.75), P(0.1, 0.75)], 450, 2400); log("Trigo: não achei os campos, usei a posição padrão");
+      }
       passo("Plantando trigo");
       return true;
     }
