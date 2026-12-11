@@ -4,7 +4,9 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-1";
+var VERSAO_SCRIPT = "hayday-2";
+console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
+var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
 var PW = 2340, PH = 1080;          // tamanho dos prints (coordenadas do código)
 var MW = 1170, MH = 540;           // tamanho de trabalho da busca (metade)
@@ -332,11 +334,21 @@ function fazerAlgo() {
   } finally { if (img) img.recycle(); }
 }
 
+// ---------------- abrir o jogo ----------------
+function noJogo() { var p = ""; try { p = currentPackage(); } catch (e) {} return p.indexOf("hayday") >= 0; }
+function abrirJogo() {
+  if (noJogo()) { status("Hay Day já está aberto. Começando..."); dorme(2000); return; }
+  status("Abrindo o Hay Day...");
+  try { app.launch(PACOTE_JOGO); } catch (e) { log("Não consegui abrir o Hay Day: " + e); }
+  for (var i = 0; i < 30 && !noJogo(); i++) dorme(1000);
+  if (!noJogo()) log("O Hay Day não abriu sozinho. Abra o jogo que eu continuo.");
+  else { status("Hay Day aberto, esperando carregar..."); dorme(8000); }
+}
+
 // ---------------- loop ----------------
 function bot() {
   try {
-    status("Começando em 3 segundos...");
-    dorme(3000);
+    abrirJogo();
     if (store.get("tutorialFeito", false)) log("(o tutorial já tinha terminado antes; começando de novo)");
     EST = {}; salvarEst(); store.put("tutorialFeito", false);
     var parado = Date.now();
@@ -401,6 +413,7 @@ function tentarIniciar() {
   rodando = true; atualizarBolha(); minimizar();
   botThread = threads.start(bot);
 }
+console.log("Bot Hay Day: janelas criadas");
 ui.run(function () {
   esconder(bolha);
   bolha.b.click(function () { mostrarPainel(); });

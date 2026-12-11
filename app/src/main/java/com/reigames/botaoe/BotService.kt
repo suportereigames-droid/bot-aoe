@@ -79,7 +79,8 @@ class BotService : Service() {
     fun temCaptura() = projection != null
 
     fun iniciarBot() {
-        if (runtime?.ativo == true) { Log.i("O bot já está aberto"); return }
+        // Play de novo com o bot já aberto: fecha e abre de novo (assim a janelinha sempre aparece)
+        if (runtime?.ativo == true) { Log.i("Reabrindo o bot..."); pararBot(); try { Thread.sleep(600) } catch (_: Exception) {} }
         val codigo = try { Updater.codigoBot(this) } catch (e: Exception) { Log.i("Não deu para abrir: ${e.message}"); return }
         Log.i("Abrindo o bot: " + Updater.bot(Updater.botAtual(this)).nome)
         runtime = Runtime(this).also { it.start(codigo) }

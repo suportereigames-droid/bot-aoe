@@ -14,6 +14,7 @@
     <!-- Android 11+: sem isso o app não "enxerga" o jogo e não consegue abri-lo -->
     <queries>
         <package android:name="com.proximabeta.aoemobile" />
+        <package android:name="com.supercell.hayday" />
     </queries>
 
     <application
