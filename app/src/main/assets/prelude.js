@@ -152,3 +152,4 @@ var gmlkit = {
   ocrText: function (img) { return paddle.ocrText(img).join(" "); },
   ocr: function (img) { return { text: paddle.ocrText(img).join(" ") }; }
 };
+// recompilar
