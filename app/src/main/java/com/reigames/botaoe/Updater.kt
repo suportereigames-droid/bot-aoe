@@ -44,10 +44,18 @@ object Updater {
         else if (botAtual(c) == "aoe") c.assets.open("aoe_bot.js").bufferedReader().readText()
         else throw Exception("baixe o bot ${bot(botAtual(c)).nome} primeiro")
 
-    private fun get(url: String): String {
+    /** Lê um arquivo do repositório já na versão que acabou de ser enviada.
+     *  Usa a API do GitHub (não guarda cópia antiga); se ela falhar (limite de uso), cai no link raw. */
+    private fun arquivoRepo(nome: String): String =
+        try { get("https://api.github.com/repos/$REPO/contents/$nome?ref=main&t=" + System.currentTimeMillis(), "application/vnd.github.raw") }
+        catch (_: Exception) { get(RAW + nome + "?t=" + System.currentTimeMillis()) }
+
+    private fun get(url: String, accept: String? = null): String {
         val con = URL(url).openConnection() as HttpURLConnection
         con.setRequestProperty("Cache-Control", "no-cache")
         con.setRequestProperty("User-Agent", "BotAoE")
+        con.useCaches = false
+        if (accept != null) con.setRequestProperty("Accept", accept)
         con.connectTimeout = 15000; con.readTimeout = 30000
         if (con.responseCode != 200) throw Exception("erro ${con.responseCode}")
         return con.inputStream.bufferedReader().readText()
@@ -56,10 +64,10 @@ object Updater {
     /** Devolve a mensagem para mostrar. */
     fun atualizarBot(c: Context, id: String = botAtual(c)): String {
         val b = bot(id)
-        val remota = try { get(RAW + b.versao + "?t=" + System.currentTimeMillis()).trim() } catch (_: Exception) { "?" }
+        val remota = try { arquivoRepo(b.versao).trim() } catch (_: Exception) { "?" }
         if (remota != "?" && arqVer(c, id).exists() && arqVer(c, id).readText().trim() == remota && arqBot(c, id).exists())
             return "O bot ${b.nome} já está na versão mais nova ($remota)"
-        val codigo = get(RAW + b.arquivo + "?t=" + System.currentTimeMillis())
+        val codigo = arquivoRepo(b.arquivo)
         if (codigo.length < 1000 || !codigo.contains(b.marca)) throw Exception("o arquivo baixado parece inválido")
         arqBot(c, id).writeText(codigo)
         arqVer(c, id).writeText(if (remota == "?") java.text.SimpleDateFormat("dd/MM HH:mm").format(java.util.Date()) else remota)
