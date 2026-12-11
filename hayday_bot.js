@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-17";
+var VERSAO_SCRIPT = "hayday-18";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -342,13 +342,14 @@ function caminhoGalinheiro(img, R) {
     var N = [Math.min(B[0], c.b[0]), Math.max(B[1], c.b[1]), Math.min(B[2], c.b[2]), Math.max(B[3], c.b[3])];
     if (N[1] - N[0] <= larg * 1.9 && N[3] - N[2] <= alt * 1.6) B = N;   // não deixa crescer demais (cerca, placa...)
   });
-  var cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, rx = (B[1] - B[0]) / 2, ry = (B[3] - B[2]) / 2, pts = [];
-  // 4 voltas por cima do chão do galinheiro: grande, média, grande, pequena
-  [0.85, 0.55, 0.85, 0.3].forEach(function (f) {
-    for (var i = 0; i <= 12; i++) {
-      var ang = i * Math.PI / 6;
-      pts.push([Math.round((cx + Math.cos(ang) * rx * f) * 2), Math.round((cy + Math.sin(ang) * ry * f) * 2)]);
-    }
+  // aumenta um pouco (as galinhas e a etiqueta escondem pedaços do chão)
+  var cx = (B[0] + B[1]) / 2, cy = (B[2] + B[3]) / 2, rx = (B[1] - B[0]) / 2 * 1.1, ry = (B[3] - B[2]) / 2 * 1.1, pts = [];
+  function P(x, y) { pts.push([Math.round(x * 2), Math.round(y * 2)]); }
+  // 1) os 4 cantos do galinheiro (ele é um losango: esquerda, cima, direita, baixo) e volta à esquerda
+  [[-0.9, 0], [0, -0.9], [0.9, 0], [0, 0.9], [-0.9, 0]].forEach(function (c) { P(cx + c[0] * rx, cy + c[1] * ry); });
+  // 2) voltas em círculo cobrindo tudo: uma passando até um pouco fora, depois cada vez mais para dentro
+  [1.05, 0.75, 0.45, 0.2].forEach(function (f) {
+    for (var i = 0; i <= 12; i++) { var ang = Math.PI + i * Math.PI / 6; P(cx + Math.cos(ang) * rx * f, cy + Math.sin(ang) * ry * f); }
   });
   return pts;
 }
