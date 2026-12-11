@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-19";
+var VERSAO_SCRIPT = "hayday-20";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -184,7 +184,7 @@ function setaPeloFormato(img) {
   }
   return melhor;
 }
-var voltasSemNada = 0;
+var voltasSemNada = 0, ultSeta = null, repSeta = 0;
 function achaSeta(img) {
   // a busca pelo formato é a parte mais pesada: faz só a cada 2 voltas sem nada
   if (voltasSemNada % 2 == 1) { var f = setaPeloFormato(img); if (f) return f; }
@@ -553,7 +553,16 @@ function fazerAlgo() {
     }
     if ((p = acha(img, "presente"))) { toca([p[0] + 30, p[1] + 120]); passo("Abrindo a padaria pronta"); return true; }
     // ---- Seta amarela: toca onde ela aponta ----
-    if ((p = achaSeta(img))) { toca(p); passo("Seta: toquei onde ela aponta"); return true; }
+    if ((p = achaSeta(img))) {
+      // Se a seta continua no MESMO lugar depois do toque, o toque não pegou (caiu fora do alvo):
+      // a cada repetição toca um pouco mais para baixo da ponta (até 200 px), depois recomeça.
+      if (ultSeta && Math.abs(ultSeta[0] - p[0]) < 50 && Math.abs(ultSeta[1] - p[1]) < 50) repSeta++; else repSeta = 0;
+      ultSeta = [p[0], p[1]];
+      var desce = (repSeta % 5) * 50;
+      toca([p[0], Math.min(PH - 20, p[1] + desce)]);
+      passo("Seta: toquei onde ela aponta" + (desce ? " (+" + desce + " px)" : ""));
+      return true;
+    }
     return false;
   } finally { if (img) img.recycle(); }
 }
