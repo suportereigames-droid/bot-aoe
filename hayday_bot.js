@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-3";
+var VERSAO_SCRIPT = "hayday-4";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -379,17 +379,19 @@ function bot() {
 
 // ---------------- janela (bolinha verde/vermelha + painel) ----------------
 var bolha = floaty.rawWindow('<frame><button id="b" text="HD ▶" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC2E7D32" visibility="gone"/><button id="bR" text="HD ■" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CCC62828"/></frame>');
-var painel = floaty.rawWindow('<frame><card id="cartao" w="360" cardCornerRadius="14dp" cardBackgroundColor="#F7FFFFFF" cardElevation="12dp"><vertical padding="16 12">' +
-  '<text text="Bot Hay Day" textSize="20sp" textStyle="bold" textColor="#2E7D32"/>' +
-  '<text text="Faz o tutorial inteiro e para sozinho no fim (nome da fazenda: ' + NOME_FAZENDA + ')." textSize="12sp" textColor="#666666"/>' +
-  '<text id="st" text="Parado" textSize="13sp" textColor="#333333" marginTop="8"/>' +
-  '<button id="iniciar" text="▶ INICIAR" h="52" marginTop="8" textSize="16sp" textColor="#FFFFFF" bg="#2E7D32"/>' +
-  '<button id="fechar" text="Minimizar" h="46" textSize="14sp"/>' +
+// Painel baixinho (o celular fica deitado no jogo): botões lado a lado
+var painel = floaty.rawWindow('<frame><card id="cartao" w="420" cardCornerRadius="14dp" cardBackgroundColor="#F7FFFFFF" cardElevation="12dp"><vertical padding="14 8">' +
+  '<text text="Bot Hay Day · faz o tutorial e para sozinho (fazenda: ' + NOME_FAZENDA + ')" textSize="14sp" textStyle="bold" textColor="#2E7D32"/>' +
+  '<text id="st" text="Parado" textSize="12sp" textColor="#333333" marginTop="4"/>' +
+  '<horizontal marginTop="6">' +
+  '<button id="iniciar" text="▶ INICIAR" w="190" h="44" textSize="15sp" textColor="#FFFFFF" bg="#2E7D32"/>' +
+  '<button id="fechar" text="Minimizar" w="190" h="44" marginLeft="10" textSize="14sp"/>' +
+  '</horizontal>' +
   '</vertical></card></frame>');
 function status(m) { ui.run(function () { try { painel.st.setText(String(m)); } catch (e) {} }); }
 function exibir(w) { w.setSize(-2, -2); w.setTouchable(true); }
 function esconder(w) { w.setTouchable(false); w.setSize(1, 1); w.setPosition(0, 0); }
-function telaAtual() { var d = context.getResources().getDisplayMetrics(); return { w: d.widthPixels, h: d.heightPixels }; }
+function telaAtual() { try { return { w: __n.devW(), h: __n.devH() }; } catch (e) { var d = context.getResources().getDisplayMetrics(); return { w: d.widthPixels, h: d.heightPixels }; } }
 function atualizarBolha() {
   ui.run(function () {
     try { if (app.marcarRodando) app.marcarRodando(rodando); } catch (e) {}
@@ -401,7 +403,10 @@ function atualizarBolha() {
 function mostrarPainel() {
   ui.run(function () { esconder(bolha); painel.cartao.setVisibility(4); exibir(painel); });
   setTimeout(function () {
-    ui.run(function () { var t = telaAtual(); painel.setPosition(Math.max(0, Math.round((t.w - painel.getWidth()) / 2)), Math.max(0, Math.round((t.h - painel.getHeight()) / 2))); });
+    ui.run(function () {
+      var t = telaAtual(), w = painel.getWidth(), h = painel.getHeight();
+      painel.setPosition(Math.max(0, Math.round((t.w - w) / 2)), Math.max(0, Math.min(Math.round((t.h - h) / 2), t.h - h - 10)));
+    });
     setTimeout(function () { ui.run(function () { painel.cartao.setVisibility(0); }); }, 60);
   }, 200);
 }
