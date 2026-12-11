@@ -1961,13 +1961,15 @@ function rolarAteSecao(secao) {
 }
 function irDaSecao(secao) {
   irDaSecao.desceu = false;
+  irDaSecao.resgatou = 0;
   if (!rolarAteSecao(secao)) { console.log("Não achei a seção " + (secao == "hConst" ? "CONSTRUÇÃO" : "TREINAMENTO")); return null; }
   for (var tent = 0; tent < 6; tent++) {
     var img = tela();
     var h = achaEmImg(img, secao, [300, 60, 760, 800]);
     if (!h) {
-      // Depois de resgatar, o jogo reorganiza a lista e a seção pode ter ido para baixo: procura de novo
       img.recycle();
+      // Depois de resgatar, o jogo bagunça a lista: em vez de ficar subindo e descendo, quem chamou sai e abre de novo
+      if (irDaSecao.resgatou) return null;
       if (!rolarAteSecao(secao)) return null;
       continue;
     }
@@ -1982,6 +1984,7 @@ function irDaSecao(secao) {
     if (resg) {
       img.recycle();
       log("Resgatando tropas prontas");
+      irDaSecao.resgatou++;
       toca(real(resg));
       espera(1500, 2200);
       continue;
@@ -1990,6 +1993,7 @@ function irDaSecao(secao) {
     var outros2 = achaTodos(img, "inat", [650, y0, 380, Math.min(fimY, 890) - y0]);   // só dentro da seção
     img.recycle();
     for (var i = 0; i < outros2.length; i++) if (outros2[i][1] < fimY) return [IR_X, outros2[i][1]];
+    if (irDaSecao.resgatou) return null;   // resgatou e não achou o Inativo na hora: sai e abre de novo
     // A seção continua para baixo da tela (não apareceu o próximo título): desce um pouco e olha de novo (1 vez)
     if (!prox && !outro && !irDaSecao.desceu) {
       irDaSecao.desceu = true;
@@ -2285,6 +2289,14 @@ function treinar() {
   toca(real(f.pos));
   espera(1500, 2200);
   var ir = irDaSecao("hTrein");
+  if (irDaSecao.resgatou) treinar.resgatou = (treinar.resgatou || 0) + irDaSecao.resgatou;
+  if (!ir && irDaSecao.resgatou) {
+    // Resgatou e a lista ficou bagunçada: sai e abre a tela de filas de novo (aí o Inativo aparece certinho)
+    log("Resgatei " + irDaSecao.resgatou + ", saindo e abrindo as filas de novo para treinar");
+    voltarTela(); espera(1200, 1800);
+    var f2 = abrirFilas();
+    if (f2) { fecharLista(); toca(real(f2.pos)); espera(1500, 2200); ir = irDaSecao("hTrein"); }
+  }
   if (!ir) { voltarTela(); return "nenhuma fila de treino livre (seção TREINAMENTO sem linha Inativo)"; }
   toca(real(ir));
   espera(2500, 3500);
@@ -2759,7 +2771,8 @@ function bot() {
     var depoisDoSinal = function (qual, r, ok) {
       if (!porSinal[qual]) return;
       porSinal[qual] = false;
-      if (!ok) { sinalEm[qual] = Date.now() + 15 * 60000; console.log("(sinal de " + qual + " ignorado por 15 min: " + r + ")"); }
+      var mins = qual == "treino" ? 5 : 15;   // treino: o soldado volta a valer mais rápido (ex.: depois de resgatar)
+      if (!ok) { sinalEm[qual] = Date.now() + mins * 60000; console.log("(sinal de " + qual + " ignorado por " + mins + " min: " + r + ")"); }
     };
     var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0;
     while (rodando) {
@@ -2816,14 +2829,17 @@ function bot() {
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.treinar && Date.now() >= proxTreino) {
         // Treina uma fila por vez: com 2 livres faz o procedimento 2 vezes (para se faltar recurso)
+        treinar.resgatou = 0;
         var rt = rodar("Treino", treinar) || "";
-        depoisDoSinal("treino", rt, /^OK/.test(rt));
+        depoisDoSinal("treino", rt, /^OK/.test(rt) || treinar.resgatou > 0);
         for (var kt = 0; kt < 3 && rodando && /^OK/.test(rt); kt++) {
           if (CFG.comicios) vigiarComicio(rodar);
           rt = rodar("Treino", treinar) || "";
         }
         if (/martelo/.test(rt)) proxConst = 0;   // ícone do martelo: a construção vem primeiro
         proxTreino = Date.now() + Math.max(3, CFG.intervaloTreino) * 60000;
+        // Resgatou mas não conseguiu treinar agora: tenta de novo em 1 min (não espera os 30 min)
+        if (treinar.resgatou > 0 && !/^OK/.test(rt) && !/aguardando|sem recursos/.test(rt)) { proxTreino = Date.now() + 60000; console.log("(resgatei tropas: treino de novo em 1 min)"); }
       }
       if (CFG.teste) { log("Modo teste: parando"); break; }
       if (falhas >= MAX_FALHAS) {
