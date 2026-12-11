@@ -1889,14 +1889,39 @@ function vigiarComicio(rodar) {
 // ---------------- GERENCIAR FILAS (martelo / soldado no canto) ----------------
 var IR_X = 1272;   // coluna dos botões Ir/Acelerar/Resgatar na tela Gerenciar Filas
 // Toca no ícone do canto (martelo ou soldado) para abrir Gerenciar Filas. Devolve {tipo, txt} ou null.
-function abrirFilas() {
+function abrirFilas(quem) {
   var img = tela();
   var ham = achaEmImg(img, "ham", [30, 530, 140, 140]), sold = ham ? null : achaEmImg(img, "sold", [30, 530, 140, 140]);
   var ic = ham || sold;
   var txt = ic ? lerTexto(img, [Math.round(ic[0]) - 35, Math.round(ic[1]) + 14, 75, 40], 3) : "";
+  var nav = ic ? null : achaEmImg(img, "navio", [0, 500, 250, 200]);
   img.recycle();
-  if (!ic) return null;
+  if (!ic) {
+    // Ícone diferente no canto (ex.: hospital, evento): de vez em quando toca no mesmo lugar para conferir as filas
+    var chave = quem || "x";
+    if (quem && Date.now() >= (abrirFilas.forcarEm[chave] || 0)) {   // vale também para o navio
+      abrirFilas.forcarEm[chave] = Date.now() + 25 * 60000;
+      return { tipo: "desconhecido", txt: "", pos: [96, 598], forcado: true };
+    }
+    return null;
+  }
   return { tipo: ham ? "construcao" : "treino", txt: txt, pos: ic };
+}
+abrirFilas.forcarEm = {};
+// Toca no lugar do ícone do canto mesmo com outro ícone (hospital, evento...) e confere se abriu "Gerenciar filas".
+// Devolve "" se abriu as filas, ou a mensagem para encerrar a tarefa.
+function abrirFilasForcado() {
+  log("Ícone diferente no canto: tocando nele para conferir as filas (a cada 25 min)");
+  fecharLista();
+  toca(real([96, 598]));
+  espera(1800, 2500);
+  for (var k = 0; k < 4; k++) {
+    if (acha("hTrein") || acha("hConst") || acha("inat") || acha("resg") || acha("chev")) { log("Abriu as filas: conferindo"); return ""; }
+    sleep(500);
+  }
+  // Abriu outra coisa (ex.: hospital ou evento): volta
+  sairDasTelas(); garantirMapa();
+  return "o ícone do canto é outro e não abriu as filas (volto a conferir em 25 min)";
 }
 // Todas as ocorrências de um template, de cima para baixo
 function achaTodos(img, nome, reg) {
@@ -2138,15 +2163,16 @@ function construir() {
     console.log("Construção: tenho " + JSON.stringify(tem) + " / preciso " + JSON.stringify(CONST_PRECISA));
     if (falta.length) return "aguardando recursos (falta " + falta.join(", ") + ")";
   }
-  var f = abrirFilas();
+  var f = abrirFilas("construcao");
   if (!f) {
     // O canto mostra o NAVIO (negociar) quando construção e treino estão todos ocupados
     var imn = tela(), nav = achaEmImg(imn, "navio", [0, 500, 250, 200]);
     imn.recycle();
-    if (nav) return "filas ocupadas (o canto mostra o navio)";
+    if (nav) return "o canto mostra o navio (confiro as filas tocando nele a cada 25 min)";
     return "o ícone de filas não está na tela agora";
   }
-  console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
+  if (f.forcado) { var rf = abrirFilasForcado(); if (rf) return rf; f.tipo = "construcao"; }
+  else console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
   // O ícone mostra o soldado = os construtores estão ocupados (o jogo só mostra o martelo quando tem construtor livre)
   if (f.tipo != "construcao") return "nenhum construtor livre (o ícone mostra o soldado)";
   var m = /(\d)\s*\/\s*(\d)/.exec(f.txt);
@@ -2154,9 +2180,7 @@ function construir() {
     console.log("Construtores: " + m[1] + "/" + m[2]);
     if (parseInt(m[1], 10) >= parseInt(m[2], 10)) return "todos os construtores ocupados (" + m[1] + "/" + m[2] + ")";
   }
-  fecharLista();
-  toca(real(f.pos));
-  espera(1500, 2200);
+  if (!f.forcado) { fecharLista(); toca(real(f.pos)); espera(1500, 2200); }
   var ir = irDaSecao("hConst");
   if (!ir) { voltarTela(); return "nenhum construtor livre (seção CONSTRUÇÃO sem linha Inativo)"; }
   toca(real(ir));
@@ -2280,24 +2304,23 @@ function treinar() {
     RECS.forEach(function (k) { if (TREINO_PRECISA[k] && tem[k] !== null && tem[k] < TREINO_PRECISA[k]) falta.push(k); });
     if (falta.length) return "aguardando recursos (falta " + falta.join(", ") + ")";
   }
-  var f = abrirFilas();
+  var f = abrirFilas("treino");
   if (!f) {
     // O canto mostra o NAVIO (negociar) quando construção e treino estão todos ocupados
     var imn = tela(), nav = achaEmImg(imn, "navio", [0, 500, 250, 200]);
     imn.recycle();
-    if (nav) return "filas ocupadas (o canto mostra o navio)";
+    if (nav) return "o canto mostra o navio (confiro as filas tocando nele a cada 25 min)";
     return "o ícone de filas não está na tela agora";
   }
-  console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
+  if (f.forcado) { var rf2 = abrirFilasForcado(); if (rf2) return rf2; f.tipo = "treino"; }
+  else console.log("Ícone do canto: " + (f.tipo == "construcao" ? "martelo" : "soldado") + " " + f.txt);
   if (f.tipo != "treino") return "o ícone mostra o martelo: primeiro a construção";
   var m = /(\d)\s*\/\s*(\d)/.exec(f.txt);
   if (m) {
     console.log("Filas de treino: " + m[1] + "/" + m[2]);
     // Cheio (ex.: 4/4) ainda pode ter tropa pronta para RESGATAR: abre e confere mesmo assim
   }
-  fecharLista();
-  toca(real(f.pos));
-  espera(1500, 2200);
+  if (!f.forcado) { fecharLista(); toca(real(f.pos)); espera(1500, 2200); }
   var ir = irDaSecao("hTrein");
   if (irDaSecao.resgatou) treinar.resgatou = (treinar.resgatou || 0) + irDaSecao.resgatou;
   if (!ir && irDaSecao.resgatou) {
@@ -2393,7 +2416,14 @@ function pergaminho() {
   im = tela();
   var at = achaEmImg(im, "atrib", [392, 150, 1048, 650]), ab = achaEmImg(im, "abandon", [392, 100, 1048, 600]);
   im.recycle();
-  if (ab) return "pergaminho já em andamento";
+  if (ab) {
+    // Já está em andamento (aparece ABANDONAR): fecha só esse painel e segue para as outras missões
+    var im2 = tela(), xp = achaX(im2); im2.recycle();
+    if (xp) toca(real(xp)); else toca(real(p));   // sem X: toca no pergaminho de novo para fechar o painel
+    espera(1000, 1500);
+    pergSemHeroiAte = Date.now() + 30 * 60000;    // não abre esse de novo por 30 min
+    return "pergaminho já em andamento (fechei e sigo para as outras missões)";
+  }
   if (!at) return "pergaminho: não apareceu ATRIBUIR";
   toca(real(at));
   espera(1500, 2200);
