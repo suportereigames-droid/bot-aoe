@@ -2913,8 +2913,11 @@ function bot() {
         treinar.resgatou = 0;
         var rt = rodar("Treino", treinar) || "";
         depoisDoSinal("treino", rt, /^OK/.test(rt) || treinar.resgatou > 0);
+        // Treinou uma: volta nas filas para ver se tem outra livre (até ver que está tudo treinando)
         for (var kt = 0; kt < 3 && rodando && /^OK/.test(rt); kt++) {
           if (CFG.comicios) vigiarComicio(rodar);
+          abrirFilas.forcarEm["treino"] = 0;   // pode tocar no canto mesmo com outro ícone (hospital, evento...)
+          log("Treino: conferindo se tem outra fila livre");
           rt = rodar("Treino", treinar) || "";
         }
         if (/martelo/.test(rt)) proxConst = 0;   // ícone do martelo: a construção vem primeiro
