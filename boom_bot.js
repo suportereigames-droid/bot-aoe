@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-23";
+var VERSAO_SCRIPT = "boom-24";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -454,9 +454,19 @@ function logar() {
           perguntar("Não consegui digitar o código. Digite " + cod + " nas caixinhas do tablet e depois toque em Pronto.", ["Pronto"]);
         }
       }
-      var r = esperarTexto(/^ENVIAR$/i, 5000);
-      if (r) { toca(r.t.x, r.t.y); feito = "código digitado: ENVIAR"; }
-      else feito = "código digitado (não achei o ENVIAR)";
+      // Acha o botão ENVIAR (nunca o VOLTAR). Tenta algumas vezes; o teclado pode estar cobrindo.
+      var env = null;
+      for (var tn = 0; tn < 6 && !env; tn++) {
+        var Le = lerTela();
+        for (var e = 0; e < Le.length; e++) if (/^\W*ENVIAR\W*$/i.test(Le[e].t) && !/MENSAGEM/i.test(Le[e].t)) env = Le[e];
+        if (!env) dorme(500);
+      }
+      if (env) { hist("Código: tocando em ENVIAR"); toca(env.x, env.y); feito = "código: ENVIAR"; }
+      else {
+        // fallback: o ENVIAR fica à direita do VOLTAR, na mesma linha
+        hist("Código: não achei o texto ENVIAR; toquei à direita do VOLTAR");
+        toca(v.x + 360, v.y); feito = "código: ENVIAR (por posição)";
+      }
       log("Login: " + feito);
       dorme(3000);
       etapa("login", "feito", email);
