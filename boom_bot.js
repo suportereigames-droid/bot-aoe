@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-8";
+var VERSAO_SCRIPT = "boom-9";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -61,6 +61,7 @@ var ETAPAS = [
   { id: "clone", nome: "Abrir o clone" },
   { id: "boom", nome: "Boom Beach (mesmo ou novo)" },
   { id: "jogo", nome: "Abrir o jogo" },
+  { id: "inicio", nome: "Começo do jogo (idade, avisos, nome)" },
   { id: "login", nome: "Logar na conta" },
   { id: "cod1", nome: "Queimar o 1º código" },
   { id: "cod2", nome: "Queimar o 2º código" },
@@ -269,6 +270,72 @@ function prepararBoomBeach() {
   return true;
 }
 
+// ---------------- começo do jogo ----------------
+// Idade 22 → ✓ · Aviso Importante → OK · Privacidade → Aceitar todos · balões → toca na tela ·
+// nome GG → Pronto → OK · balões. Coordenadas no jogo (tela cheia), em 1440x900.
+var IDADE = { d2: [730, 321], ok: [846, 683], campo: [726, 236] };
+var NOME_CAMPO = [719, 296], NOME = "GG";
+function creme(img, x, y) {
+  x = Math.round(x); y = Math.round(y);
+  if (x < 0 || y < 0 || x >= MW || y >= MH) return false;
+  var p = images.pixel(img, x, y);
+  return colors.red(p) > 232 && colors.green(p) > 225 && colors.blue(p) > 205;
+}
+// Balão de conversa: pelo menos 2 linhas de texto com o fundo creme do balão dos dois lados
+function eBalao(img, L) {
+  var n = 0;
+  for (var i = 0; i < L.length; i++) {
+    var o = L[i];
+    if (o.t.length < 6) continue;
+    if (creme(img, o.l - 6, o.y) && creme(img, o.r + 6, o.y)) n++;
+  }
+  return n >= 2;
+}
+function comecoDoJogo() {
+  etapa("inicio", "fazendo");
+  var nomeFeito = false, ultimaAcao = Date.now(), inicio = Date.now(), ultimoAviso = 0, idadeVezes = 0;
+  while (rodando) {
+    var img = tela(), L = textos(img), feito = "", balao = false;
+    try { balao = eBalao(img, L); } finally { img.recycle(); }
+    var t;
+    if (achaTexto(L, /estou vendo isto/i) || achaTexto(L, /jogou antes/i)) {
+      if (idadeVezes++ < 3) {
+        toca(IDADE.d2[0], IDADE.d2[1]); dorme(350); toca(IDADE.d2[0], IDADE.d2[1]); dorme(500);
+        toca(IDADE.ok[0], IDADE.ok[1]); feito = "idade 22"; dorme(2000);
+      }
+    } else if (achaTexto(L, /Aviso Importante/i) && (t = achaTexto(L, /^OK$/i))) {
+      toca(t.x, t.y); feito = "Aviso Importante: OK"; dorme(1500);
+    } else if (achaTexto(L, /Informa..es de Privacidade/i) && (t = achaTexto(L, /Aceitar/i))) {
+      toca(t.x, t.y); feito = "Privacidade: Aceitar todos"; dorme(2000);
+    } else if (achaTexto(L, /Seu nome ser/i) && (t = achaTexto(L, /^OK$/i))) {
+      toca(t.x, t.y); feito = "Confirmar nome: OK"; nomeFeito = true; dorme(2500);
+    } else if (achaTexto(L, /inapropriados/i) || achaTexto(L, /INDICATIVO/i)) {
+      toca(NOME_CAMPO[0], NOME_CAMPO[1]); dorme(1200);
+      var ok = escrever(NOME);
+      log("Nome: escrevi " + NOME + (ok ? "" : " (não consegui escrever no campo)"));
+      dorme(1200);
+      var i2 = tela(), L2 = textos(i2); i2.recycle();
+      var pr = achaTexto(L2, /Pronto/i);
+      if (!pr && !achaTexto(L2, /inapropriados/i)) { voltarAndroid(); dorme(1000); i2 = tela(); L2 = textos(i2); i2.recycle(); pr = achaTexto(L2, /Pronto/i); }   // fecha o teclado
+      if (pr) { toca(pr.x, pr.y); feito = "Nome " + NOME + ": Pronto"; dorme(2000); }
+      else feito = "Nome " + NOME + " (não achei o Pronto)";
+    } else if (balao) {
+      toca(1100, 150); feito = "balão: toquei na tela"; dorme(1100);   // toca num canto vazio (em cima, à direita)
+    }
+    if (feito) { log("Começo do jogo: " + feito); ultimaAcao = Date.now(); continue; }
+    if (achaTexto(L, /CARREGANDO/i) || L.length == 0) ultimaAcao = Math.max(ultimaAcao, Date.now() - 30000);   // carregando: espera mais
+    // Depois do nome, quando os balões acabam (8 s sem nada), terminou esta parte
+    if (nomeFeito && Date.now() - ultimaAcao > 8000) { etapa("inicio", "feito", "nome " + NOME); return true; }
+    if (Date.now() - ultimaAcao > 60000) {
+      hist("Começo do jogo: 1 min sem reconhecer a tela. Textos: " + L.slice(0, 12).map(function (o) { return o.t; }).join(" | "));
+      return false;
+    }
+    if (Date.now() - ultimoAviso > 15000 && Date.now() - ultimaAcao > 10000) { ultimoAviso = Date.now(); log("(esperando... textos: " + L.slice(0, 8).map(function (o) { return o.t; }).join(" | ") + ")"); }
+    dorme(700);
+  }
+  return false;
+}
+
 // No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
 function concluir() {
   if (!cloneAtual) return;
@@ -290,7 +357,8 @@ function bot() {
     cloneAtual = 0; zerarEtapas();
     if (!prepararBoomBeach()) errarAtual("não deu (veja o histórico)");
     else {
-      hist("Boom Beach aberto. (Os passos do suporte ainda vão entrar aqui.)");
+      if (comecoDoJogo()) hist("Começo do jogo feito. Parei aqui: me ensine o próximo passo.");
+      else errarAtual("não deu (veja o histórico)");
       concluir();
     }
   } catch (e) {
