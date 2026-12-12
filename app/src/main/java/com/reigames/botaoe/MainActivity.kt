@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var permArq: Button
     private val linhasBots = HashMap<String, TextView>()
     private var listaRede: LinearLayout? = null
+    private var infoRemoto: TextView? = null
     private val relogio = android.os.Handler(android.os.Looper.getMainLooper())
     private val atualizarRede = object : Runnable {
         override fun run() {
@@ -44,6 +45,9 @@ class MainActivity : Activity() {
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url + "/?s=" + Painel.senha(this@MainActivity)))) } catch (_: Exception) { msg("Não consegui abrir " + o.url) }
                 })
             }
+            infoRemoto?.text = if (Painel.visivel(this@MainActivity))
+                "🟢 Este aparelho aparece na rede como \"" + Painel.nome(this@MainActivity) + "\" · painel: " + Painel.endereco() + " · senha " + Painel.senha(this@MainActivity)
+            else "⚪ Este aparelho não aparece para os outros (ligue em Configurações)."
             relogio.postDelayed(this, 3000)
         }
     }
@@ -78,26 +82,14 @@ class MainActivity : Activity() {
         col.addView(versoes)
         status = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         col.addView(status)
-        // Endereço do painel para abrir no computador (mesmo Wi-Fi)
         Painel.iniciar(this); Painel.iniciarDescoberta(this)
-        col.addView(TextView(this).apply {
-            textSize = 13f; setTextColor(Color.parseColor("#81D4FA")); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
-            text = "Painel no computador (mesmo Wi-Fi):\n" + Painel.endereco() + "   ·   senha " + Painel.senha(this@MainActivity)
-            setTextIsSelectable(true)
-        })
-        // ---- Outros aparelhos com o app Bot na mesma rede: toque para abrir o painel deles ----
+        col.addView(botao("⚙  Configurações (acesso remoto)") { abrirConfig() })
+        // ---- Outros aparelhos com o app Bot na mesma rede (que ligaram o acesso remoto): toque para abrir o painel deles ----
         col.addView(titulo("Aparelhos na rede"))
         listaRede = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         col.addView(listaRede)
-        // Nome deste aparelho e senha (use a MESMA senha em todos para abrir um pelo outro direto)
-        val nomeE = EditText(this).apply { setText(Painel.nome(this@MainActivity)); hint = "Nome deste aparelho"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
-        val senhaE = EditText(this).apply { setText(Painel.senha(this@MainActivity)); hint = "Senha do painel"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
-        col.addView(TextView(this).apply { text = "Nome deste aparelho e senha do painel (use a mesma senha em todos):"; textSize = 12f; setTextColor(Color.parseColor("#B0BEC5")); setPadding(0, dp(8), 0, 0) })
-        col.addView(nomeE); col.addView(senhaE)
-        col.addView(botao("Salvar nome e senha") {
-            Painel.mudarNome(this, nomeE.text.toString()); if (senhaE.text.toString().trim().length >= 4) Painel.mudarSenha(this, senhaE.text.toString())
-            msg("Salvo. Nome: " + Painel.nome(this) + " · senha: " + Painel.senha(this))
-        })
+        infoRemoto = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#81D4FA")); setPadding(0, dp(6), 0, 0); setTextIsSelectable(true) }
+        col.addView(infoRemoto)
 
         // ---- Bots: escolhe qual bot baixar e qual dar o play ----
         col.addView(titulo("Bots"))
@@ -180,6 +172,30 @@ class MainActivity : Activity() {
             else -> "Pronto. Escolha o bot e toque em ▶ Play."
         }
         registro.text = Log.text().lines().takeLast(120).joinToString("\n")
+    }
+
+    /** Configurações: aparecer na rede (acesso remoto), nome e senha. */
+    private fun abrirConfig() {
+        val caixa = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(10), dp(20), 0) }
+        val liga = Switch(this).apply { text = "Acesso remoto (aparecer para os outros aparelhos e abrir o painel pela rede)"; isChecked = Painel.visivel(this@MainActivity) }
+        val nomeE = EditText(this).apply { setText(Painel.nome(this@MainActivity)); hint = "Nome deste aparelho (ex.: Tablet)" }
+        val senhaE = EditText(this).apply { setText(Painel.senha(this@MainActivity)); hint = "Senha (4 números ou mais)"; inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        caixa.addView(liga)
+        caixa.addView(TextView(this).apply { text = "Nome:"; setPadding(0, dp(12), 0, 0) }); caixa.addView(nomeE)
+        caixa.addView(TextView(this).apply { text = "Senha (use a mesma em todos os aparelhos):"; setPadding(0, dp(8), 0, 0) }); caixa.addView(senhaE)
+        android.app.AlertDialog.Builder(this)
+            .setTitle("⚙ Configurações")
+            .setView(caixa)
+            .setPositiveButton("Salvar") { _, _ ->
+                Painel.mudarNome(this, nomeE.text.toString())
+                val sn = senhaE.text.toString().trim()
+                if (sn.length >= 4) Painel.mudarSenha(this, sn) else if (sn.isNotEmpty()) msg("A senha precisa ter 4 números ou mais (não mudei)")
+                Painel.mudarVisivel(this, liga.isChecked)
+                msg(if (liga.isChecked) "Salvo: aparece na rede como " + Painel.nome(this) else "Salvo: não aparece para os outros")
+                relogio.removeCallbacks(atualizarRede); relogio.post(atualizarRede)
+            }
+            .setNegativeButton("Cancelar", null)
+            .show()
     }
 
     private fun msg(m: String) { runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); Log.i(m); atualizarTela() } }

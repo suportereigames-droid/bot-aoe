@@ -41,6 +41,9 @@ object Painel {
     }
     fun mudarSenha(c: Context, s: String) { c.getSharedPreferences("painel", 0).edit().putString("senha", s.trim()).apply() }
     fun nome(c: Context): String = c.getSharedPreferences("painel", 0).getString("nome", "")?.ifEmpty { null } ?: (Build.MODEL ?: "Aparelho")
+    /** Só aparece para os outros aparelhos (e aceita o painel pela rede) se ligar nas Configurações do app. */
+    fun visivel(c: Context): Boolean = c.getSharedPreferences("painel", 0).getBoolean("visivel", false)
+    fun mudarVisivel(c: Context, v: Boolean) { c.getSharedPreferences("painel", 0).edit().putBoolean("visivel", v).apply(); Log.i(if (v) "Acesso remoto ligado: aparece na rede como " + nome(c) else "Acesso remoto desligado: não aparece para os outros") }
     fun mudarNome(c: Context, n: String) { c.getSharedPreferences("painel", 0).edit().putString("nome", n.trim().replace("|", " ")).apply() }
 
     // ---------------- Achar os outros aparelhos na rede ----------------
@@ -57,7 +60,7 @@ object Painel {
         // Avisar
         Thread {
             while (true) {
-                try {
+                if (visivel(app)) try {
                     val msg = "BOTAPP|" + nome(app) + "|" + endereco() + "|" + BotService.loopRodando + "|" + Updater.bot(Updater.botAtual(app)).nome
                     val d = msg.toByteArray(Charsets.UTF_8)
                     java.net.DatagramSocket().use { so ->
@@ -159,6 +162,9 @@ object Painel {
         alvo.substringAfter('?', "").split('&').forEach { kv -> if (kv.contains('=')) q[dec(kv.substringBefore('='))] = dec(kv.substringAfter('=')) }
         val out = k.getOutputStream()
 
+        if (!visivel(c)) {
+            enviar(out, 403, "text/html; charset=utf-8", "<meta charset=utf-8><body style='font-family:sans-serif;background:#1e2a38;color:#fff;padding:30px'><h2>Acesso remoto desligado</h2>Ligue em Configurações → Acesso remoto, no app Bot deste aparelho.</body>".toByteArray()); return
+        }
         val s = senha(c)
         val ok = q["s"] == s || cookie.split(';').any { it.trim() == "s=$s" }
         if (!ok) {
