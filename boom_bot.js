@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-20";
+var VERSAO_SCRIPT = "boom-22";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -364,7 +364,7 @@ function eBalao(img, L) {
 }
 function comecoDoJogo() {
   etapa("inicio", "fazendo");
-  var nomeFeito = false, ultimaAcao = Date.now(), inicio = Date.now(), ultimoAviso = 0, idadeVezes = 0;
+  var nomeFeito = false, ultimaAcao = Date.now(), inicio = Date.now(), ultimoAviso = 0, idadeVezes = 0, fezAlgo = false, estavelDesde = 0;
   while (rodando) {
     var img = tela(), L = textos(img), feito = "", balao = false;
     try { balao = eBalao(img, L); } finally { img.recycle(); }
@@ -393,8 +393,14 @@ function comecoDoJogo() {
     } else if (balao) {
       toca(1100, 150); feito = "balão: toquei na tela"; dorme(1100);   // toca num canto vazio (em cima, à direita)
     }
-    if (feito) { log("Começo do jogo: " + feito); ultimaAcao = Date.now(); continue; }
-    if (achaTexto(L, /CARREGANDO/i) || L.length == 0) ultimaAcao = Math.max(ultimaAcao, Date.now() - 30000);   // carregando: espera mais
+    if (feito) { log("Começo do jogo: " + feito); ultimaAcao = Date.now(); fezAlgo = true; estavelDesde = 0; continue; }
+    var carregando = achaTexto(L, /CARREGANDO/i) || L.length == 0;
+    if (carregando) { ultimaAcao = Math.max(ultimaAcao, Date.now() - 30000); estavelDesde = 0; }   // carregando: espera mais
+    // Conta "o mesmo" já pronta: se cair direto no jogo (tela deitada, sem telas do tutorial), segue em frente
+    else if (!nomeFeito && !fezAlgo && telaDeitada()) {
+      if (!estavelDesde) estavelDesde = Date.now();
+      else if (Date.now() - estavelDesde > 6000) { hist("Começo do jogo: a conta já estava pronta (pulei o tutorial)"); etapa("inicio", "feito", "já pronta"); return true; }
+    } else estavelDesde = 0;
     // Depois do nome, quando os balões acabam (8 s sem nada), terminou esta parte
     if (nomeFeito && Date.now() - ultimaAcao > 8000) { etapa("inicio", "feito", "nome " + NOME); return true; }
     if (Date.now() - ultimaAcao > 60000) {
@@ -481,10 +487,21 @@ function logar() {
       else feito = "escrevi o e-mail mas não achei o ENVIAR MENSAGEM";
     } else if ((t = achaTexto(L, /INICIAR SESS/i))) {
       toca(t.x, t.y); feito = "INICIAR SESSÃO COM O SUPERCELL ID"; dorme(2500);
+    } else if (achaTexto(L, /Alternar conta/i) || achaTexto(L, /MEUS JOGOS/i)) {
+      // painel da conta aberto = já está logado
+      hist("Login: já estava logado (painel da conta aberto)");
+      etapa("login", "feito", email || "já logado");
+      return true;
     } else if (achaTexto(L, /Supercell ID/i) && (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i))) {
-      var sid = achaTexto(L, /^Supercell ID$/i), nao = null;
-      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?N.o$/i.test(L[j].t) && (!sid || (L[j].y > sid.y && L[j].y < sid.y + 60))) nao = L[j];
-      if (nao) { toca(nao.x, nao.y); feito = "Configurações: Supercell ID (Não)"; }
+      var sid = achaTexto(L, /^Supercell ID$/i);
+      var botao = null;   // o botão logo abaixo do "Supercell ID" (diz "Sim" se logado, "Não" se não)
+      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?(Sim|N.o)$/i.test(L[j].t) && sid && L[j].y > sid.y && L[j].y < sid.y + 70) botao = L[j];
+      if (botao && /sim/i.test(botao.t)) {
+        hist("Login: a conta já está logada (Supercell ID: Sim)");
+        etapa("login", "feito", email || "já logado");
+        return true;
+      }
+      if (botao) { toca(botao.x, botao.y); feito = "Configurações: Supercell ID (Não)"; }
       else if (sid) { toca(sid.x, sid.y + 40); feito = "Configurações: botão abaixo de Supercell ID"; }
       dorme(2500);
     } else if (tentGear < 4) {
