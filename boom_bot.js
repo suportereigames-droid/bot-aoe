@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-6";
+var VERSAO_SCRIPT = "boom-7";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -93,26 +93,43 @@ function usosClone(n) { var d = store.get("clone" + n, null); return d ? (d.usos
 function salvarUsos(n, u) { store.put("clone" + n, { usos: u }); }
 function perguntar(texto, opcoes) { status("Esperando sua resposta no painel..."); return app.perguntar(texto, opcoes, pararAgora); }
 
-// A Xiaomi pergunta "Selecionar app" (Clone App normal à esquerda, o do segundo app com a bolinha amarela à direita).
+// Conta os pontos amarelos (a bolinha do "segundo app" da Xiaomi) no canto de baixo à esquerda do ícone, acima do nome
+function amarelos(img, o) {
+  var c = 0;
+  for (var y = Math.round(o.y - 55); y < o.y - 12; y += 2) for (var x = Math.round(o.x - 40); x < o.x; x += 2) {
+    if (x < 0 || y < 0 || x >= MW || y >= MH) continue;
+    var p = images.pixel(img, x, y), R = colors.red(p), G = colors.green(p), B = colors.blue(p);
+    if (R > 210 && G > 140 && G < 215 && B < 90) c++;
+  }
+  return c;
+}
+// A Xiaomi pergunta "Selecionar app" com os dois Clone App. Escolhe pelo ícone (não pela posição, que pode mudar):
+// Clone 2 = o que tem a bolinha amarela; Clone 1 = o sem bolinha.
 // Devolve true se a janela apareceu e tocou no certo.
 function escolherNaJanela(n) {
   for (var i = 0; i < 8; i++) {
-    var img = tela(), L = textos(img);
-    var abriu = achaTexto(L, /^Clone App$/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
-    img.recycle();
-    var tit = achaTexto(L, /^Selecionar app/i);
-    if (tit) {
-      var cancelar = achaTexto(L, /^Cancelar$/i), ops = [];
-      for (var j = 0; j < L.length; j++)
-        if (/^Clone App$/i.test(L[j].t) && L[j].y > tit.y && (!cancelar || L[j].y < cancelar.y)) ops.push(L[j]);
-      ops.sort(function (p, q) { return p.x - q.x; });
-      if (ops.length >= 2) {
-        var o = ops[n == 2 ? ops.length - 1 : 0];
-        hist("Janela \"Selecionar app\": escolhi o " + (n == 2 ? "da direita (bolinha amarela)" : "da esquerda (normal)"));
-        toca(o.x, o.y - 45);   // toca no ícone (acima do nome)
-        dorme(2500);
-        return true;
+    var img = tela(), L = textos(img), ops = [], abriu = false;
+    try {
+      abriu = achaTexto(L, /^Clone App$/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
+      var tit = achaTexto(L, /^Selecionar app/i);
+      if (tit) {
+        var cancelar = achaTexto(L, /^Cancelar$/i);
+        for (var j = 0; j < L.length; j++)
+          if (/^Clone App$/i.test(L[j].t) && L[j].y > tit.y && (!cancelar || L[j].y < cancelar.y)) { L[j].am = amarelos(img, L[j]); ops.push(L[j]); }
       }
+    } finally { img.recycle(); }
+    if (ops.length >= 2) {
+      var com = null, sem = null;
+      for (var k = 0; k < ops.length; k++) {
+        if (ops[k].am >= 5 && (!com || ops[k].am > com.am)) com = ops[k];
+        if (ops[k].am < 5 && !sem) sem = ops[k];
+      }
+      var o = n == 2 ? com : sem;
+      if (!o) { hist("Janela \"Selecionar app\": não consegui ver qual ícone tem a bolinha amarela (" + ops.map(function (q) { return q.am; }).join(", ") + " pontos)"); return false; }
+      hist("Janela \"Selecionar app\": escolhi o Clone App " + (n == 2 ? "com a bolinha amarela" : "sem bolinha"));
+      toca(o.x, o.y - 45);   // toca no ícone (acima do nome)
+      dorme(2500);
+      return true;
     }
     if (abriu) return false;   // já abriu direto, sem a janela
     dorme(500);
