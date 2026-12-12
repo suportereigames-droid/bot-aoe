@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-14";
+var VERSAO_SCRIPT = "boom-15";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -223,10 +223,12 @@ function excluirBoomBeach(bb) {
   var fim = Date.now() + 25000, tocouMenu = false;
   while (Date.now() < fim) {
     var img = tela(), L = textos(img); img.recycle();
-    var menu = achaTexto(L, /Modificar nome/i) || achaTexto(L, /Relat.rio de erro/i);
+    // o menu às vezes abre cortado na borda ("Relat", "Modi", "Exclu"), então basta o começo das palavras
+    var menu = achaTexto(L, /Modificar nome/i) || achaTexto(L, /Relat.rio de erro/i) ||
+      (achaTexto(L, /^\W*Relat/i) && achaTexto(L, /^\W*Exclu/i)) || (achaTexto(L, /^\W*Modi/i) && achaTexto(L, /^\W*Exclu/i));
     if (menu) {
       // o leitor às vezes junta o ícone da lixeira com o texto ("回 Excluir"), então procura "Excluir" em qualquer parte
-      var ex = achaTexto(L, /Excluir/i);
+      var ex = achaTexto(L, /Excluir/i) || achaTexto(L, /^\W*Exclu/i);
       if (ex) { log("Menu: tocando em " + ex.t); toca(ex.x, ex.y); tocouMenu = true; dorme(1500); continue; }
       log("Menu aberto mas não achei o Excluir. Textos: " + L.slice(0, 14).map(function (o) { return o.t; }).join(" | "));
     }
