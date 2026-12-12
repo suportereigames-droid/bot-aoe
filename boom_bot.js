@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-15";
+var VERSAO_SCRIPT = "boom-16";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -19,6 +19,17 @@ function pararAgora() {
   try { if (botThread && java.lang.Thread.currentThread().equals(botThread)) throw "parado"; } catch (e) { if (e === "parado") throw e; }
 }
 function dorme(ms) { var fim = Date.now() + ms; while (Date.now() < fim) { pararAgora(); checarPend(); sleep(Math.min(250, fim - Date.now())); } }
+
+// ---------------- códigos de recuperação (vêm do painel: texto colado ou print) ----------------
+// 3 códigos de 12 letras/números (ex.: 9WAK 5P78 C5J8); 1ª linha = 1º código.
+function separarCodigos(t) {
+  t = String(t || "").toUpperCase();
+  var todos = [], re = /(?:^|[^A-Z0-9])([A-Z0-9]{4})[ \t\-]+([A-Z0-9]{4})[ \t\-]+([A-Z0-9]{4})(?![A-Z0-9])|(?:^|[^A-Z0-9])([A-Z0-9]{12})(?![A-Z0-9])/g, m;
+  while ((m = re.exec(t))) todos.push(m[1] ? m[1] + m[2] + m[3] : m[4]);
+  var comNum = todos.filter(function (c) { return /[0-9]/.test(c); });
+  return comNum.length >= 3 ? comNum : todos;
+}
+function codigosDoPainel() { try { return separarCodigos(String(__n.codigosPainel())); } catch (e) { return []; } }
 
 // ---------------- perguntas adiantadas (e-mail e código) ----------------
 // Ficam abertas no painel enquanto o bot trabalha; você responde quando quiser.

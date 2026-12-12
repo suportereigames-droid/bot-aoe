@@ -203,7 +203,7 @@ object Painel {
                 enviar(out, 200, "text/plain; charset=utf-8", "ok".toByteArray())
             }
             "/api/codigos" -> {
-                if (metodo == "POST") { codigos = corpo; Log.i("Painel: códigos recebidos (" + Regex("\\d").findAll(corpo).count() + " dígitos)") }
+                if (metodo == "POST") { codigos = corpo; Log.i("Painel: códigos de recuperação recebidos") }
                 enviar(out, 200, "text/plain; charset=utf-8", codigos.toByteArray())
             }
             "/api/imagem" -> {
@@ -352,8 +352,9 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
   <div class="card" id="cardprog" style="display:none;margin-top:14px"><b>Progresso do suporte</b>
    <div style="background:#0c1114;border-radius:8px;height:14px;margin:8px 0;overflow:hidden"><div id="barra" style="background:#43a047;height:100%;width:0%"></div></div>
    <div id="etapas"></div></div>
-  <div class="card" id="cardcod" style="margin-top:14px;display:none"><b>Códigos (Suporte Boom Beach)</b><br><small>Cole os 3 códigos juntos; o bot separa.</small>
-   <textarea id="cod" placeholder="Cole aqui os 3 códigos (ou anexe a imagem)"></textarea>
+  <div class="card" id="cardcod" style="margin-top:14px;display:none"><b>Códigos (Suporte Boom Beach)</b><br><small>Cole os 3 códigos de recuperação juntos (pode vir com o texto em cima) ou anexe o print; o bot separa: 1ª linha = 1º código.</small>
+   <textarea id="cod" placeholder="Cole aqui os 3 códigos (ou anexe a imagem)" oninput="mostrarCod()"></textarea>
+   <div id="codrec" style="margin:6px 0;font-family:monospace"></div>
    <button onclick="enviarCod()">Enviar códigos</button>
    <label style="display:inline-block;margin-top:6px"><input type="file" id="img" accept="image/*" style="display:none" onchange="anexar(this)"><span style="background:#37474f;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-block">📎 Anexar imagem</span></label></div>
  </div>
@@ -369,10 +370,18 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
 <script>
 function msg(t){document.getElementById('msg').textContent=t}
 async function cmd(u){try{const r=await fetch(u);msg(await r.text());setTimeout(atual,800)}catch(e){msg('Sem conexão com o aparelho')}}
-async function enviarCod(){const t=document.getElementById('cod').value;const r=await fetch('/api/codigos',{method:'POST',body:t});msg('Códigos enviados');}
+// Separa os códigos de recuperação (3 grupos de 4 letras/números). Dá preferência aos que têm número.
+function separarCodigos(t){t=String(t||'').toUpperCase();const todos=[];
+ const re=/(?:^|[^A-Z0-9])([A-Z0-9]{4})[ \t\-]+([A-Z0-9]{4})[ \t\-]+([A-Z0-9]{4})(?![A-Z0-9])|(?:^|[^A-Z0-9])([A-Z0-9]{12})(?![A-Z0-9])/g;let m;
+ while((m=re.exec(t))){const c=m[1]?m[1]+m[2]+m[3]:m[4];todos.push(c.slice(0,4)+' '+c.slice(4,8)+' '+c.slice(8))}
+ const comNum=todos.filter(c=>/[0-9]/.test(c));return comNum.length>=3?comNum:todos}
+function mostrarCod(){const c=separarCodigos(document.getElementById('cod').value);const D=document.getElementById('codrec');
+ if(!document.getElementById('cod').value.trim()){D.innerHTML='';return c}
+ D.innerHTML=c.map((x,i)=>(i+1)+'º: <b>'+x+'</b>').join('<br>')+(c.length==3?'':'<br><span style="color:#ff8a65">Achei '+c.length+' código(s); precisam ser 3.</span>');return c}
+async function enviarCod(){const c=mostrarCod();if(c.length!=3&&!confirm('Achei '+c.length+' código(s), não 3. Enviar mesmo assim?'))return;const t=document.getElementById('cod').value;const r=await fetch('/api/codigos',{method:'POST',body:t});msg('Códigos enviados');}
 async function anexar(el){const f=el.files[0];if(!f)return;msg('Lendo a imagem…');
  try{const r=await fetch('/api/imagem',{method:'POST',body:f});const t=await r.text();
-  if(r.ok){document.getElementById('cod').value=t;msg('Texto lido da imagem: confira e toque em Enviar códigos')}else msg(t)}catch(e){msg('Erro ao enviar a imagem')}
+  if(r.ok){document.getElementById('cod').value=t;mostrarCod();msg('Texto lido da imagem: confira os códigos e toque em Enviar códigos')}else msg(t)}catch(e){msg('Erro ao enviar a imagem')}
  el.value=''}
 let pergId='';
 function mostrarPergunta(p){const C=document.getElementById('cardperg');
