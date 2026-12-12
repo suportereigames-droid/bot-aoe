@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-22";
+var VERSAO_SCRIPT = "boom-23";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -397,7 +397,7 @@ function comecoDoJogo() {
     var carregando = achaTexto(L, /CARREGANDO/i) || L.length == 0;
     if (carregando) { ultimaAcao = Math.max(ultimaAcao, Date.now() - 30000); estavelDesde = 0; }   // carregando: espera mais
     // Conta "o mesmo" já pronta: se cair direto no jogo (tela deitada, sem telas do tutorial), segue em frente
-    else if (!nomeFeito && !fezAlgo && telaDeitada()) {
+    else if (!nomeFeito && !fezAlgo) {
       if (!estavelDesde) estavelDesde = Date.now();
       else if (Date.now() - estavelDesde > 6000) { hist("Começo do jogo: a conta já estava pronta (pulei o tutorial)"); etapa("inicio", "feito", "já pronta"); return true; }
     } else estavelDesde = 0;
