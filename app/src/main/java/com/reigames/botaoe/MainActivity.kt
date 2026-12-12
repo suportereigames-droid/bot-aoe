@@ -29,6 +29,26 @@ class MainActivity : Activity() {
     private lateinit var permBat: Button
     private lateinit var permArq: Button
     private val linhasBots = HashMap<String, TextView>()
+    private var listaRede: LinearLayout? = null
+    private val relogio = android.os.Handler(android.os.Looper.getMainLooper())
+    private val atualizarRede = object : Runnable {
+        override fun run() {
+            val l = listaRede
+            if (l != null) {
+                l.removeAllViews()
+                val outros = Painel.listaOutros()
+                if (outros.isEmpty()) l.addView(TextView(this@MainActivity).apply {
+                    text = "Nenhum outro aparelho com o Bot aberto nesta rede ainda."; textSize = 13f; setTextColor(Color.parseColor("#90A4AE")) })
+                for (o in outros) l.addView(botao((if (o.rodando) "🟢 " else "⚪ ") + o.nome + " · " + o.bot, "#1565C0") {
+                    // abre o painel do outro aparelho (com a minha senha: funciona se for a mesma nos dois)
+                    try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url + "/?s=" + Painel.senha(this@MainActivity)))) } catch (_: Exception) { msg("Não consegui abrir " + o.url) }
+                })
+            }
+            relogio.postDelayed(this, 3000)
+        }
+    }
+
+    override fun onPause() { super.onPause(); relogio.removeCallbacks(atualizarRede) }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -59,11 +79,24 @@ class MainActivity : Activity() {
         status = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         col.addView(status)
         // Endereço do painel para abrir no computador (mesmo Wi-Fi)
+        Painel.iniciar(this); Painel.iniciarDescoberta(this)
         col.addView(TextView(this).apply {
             textSize = 13f; setTextColor(Color.parseColor("#81D4FA")); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
-            text = "Painel no computador (mesmo Wi-Fi):\n" + Painel.endereco() + "   ·   senha " + Painel.senha(this@MainActivity) +
-                "\n(funciona depois de dar Play uma vez)"
+            text = "Painel no computador (mesmo Wi-Fi):\n" + Painel.endereco() + "   ·   senha " + Painel.senha(this@MainActivity)
             setTextIsSelectable(true)
+        })
+        // ---- Outros aparelhos com o app Bot na mesma rede: toque para abrir o painel deles ----
+        col.addView(titulo("Aparelhos na rede"))
+        listaRede = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        col.addView(listaRede)
+        // Nome deste aparelho e senha (use a MESMA senha em todos para abrir um pelo outro direto)
+        val nomeE = EditText(this).apply { setText(Painel.nome(this@MainActivity)); hint = "Nome deste aparelho"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY) }
+        val senhaE = EditText(this).apply { setText(Painel.senha(this@MainActivity)); hint = "Senha do painel"; setTextColor(Color.WHITE); setHintTextColor(Color.GRAY); inputType = android.text.InputType.TYPE_CLASS_NUMBER }
+        col.addView(TextView(this).apply { text = "Nome deste aparelho e senha do painel (use a mesma senha em todos):"; textSize = 12f; setTextColor(Color.parseColor("#B0BEC5")); setPadding(0, dp(8), 0, 0) })
+        col.addView(nomeE); col.addView(senhaE)
+        col.addView(botao("Salvar nome e senha") {
+            Painel.mudarNome(this, nomeE.text.toString()); if (senhaE.text.toString().trim().length >= 4) Painel.mudarSenha(this, senhaE.text.toString())
+            msg("Salvo. Nome: " + Painel.nome(this) + " · senha: " + Painel.senha(this))
         })
 
         // ---- Bots: escolhe qual bot baixar e qual dar o play ----
@@ -125,7 +158,7 @@ class MainActivity : Activity() {
         Log.listener = { runOnUiThread { registro.text = Log.text().lines().takeLast(120).joinToString("\n") } }
     }
 
-    override fun onResume() { super.onResume(); atualizarTela() }
+    override fun onResume() { super.onResume(); atualizarTela(); relogio.removeCallbacks(atualizarRede); relogio.post(atualizarRede) }
 
     private fun ok(b: Boolean) = if (b) "✔ " else "✖ "
     private fun atualizarTela() {
