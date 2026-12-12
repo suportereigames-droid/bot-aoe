@@ -79,7 +79,7 @@ class TapService : AccessibilityService() {
         return run(GestureDescription.Builder().addStroke(s).build(), 60)
     }
     // ---- Escrever num campo de texto (sem usar o teclado do aparelho) ----
-    fun escrever(texto: String): Boolean {
+    fun escrever(texto: String, enter: Boolean = true): Boolean {
         val root = rootInActiveWindow ?: return false
         var alvo = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
         if (alvo == null || !alvo.isEditable) alvo = acharEditavel(root)
@@ -87,7 +87,7 @@ class TapService : AccessibilityService() {
         val args = android.os.Bundle()
         args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, texto)
         val ok = alvo.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-        if (android.os.Build.VERSION.SDK_INT >= 30)
+        if (enter && android.os.Build.VERSION.SDK_INT >= 30)
             try { alvo.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) } catch (_: Exception) {}
         return ok
     }

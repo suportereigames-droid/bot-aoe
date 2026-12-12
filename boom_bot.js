@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-9";
+var VERSAO_SCRIPT = "boom-10";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -336,6 +336,80 @@ function comecoDoJogo() {
   return false;
 }
 
+// ---------------- logar na conta (Supercell ID) ----------------
+// engrenagem → Supercell ID "Não" → INICIAR SESSÃO → e-mail (do painel) → ENVIAR MENSAGEM →
+// código de 6 dígitos (do painel) → ENVIAR
+var ENGRENAGEM = [58, 176];
+// caixinhas do código, em relação ao botão VOLTAR (1440x900)
+var CAIXAS_DX = [-63, 8, 79, 157, 228, 299], CAIXAS_DY = -93;
+function lerTela() { var img = tela(), L = textos(img); img.recycle(); return L; }
+function esperarTexto(re, ms) {
+  var fim = Date.now() + (ms || 15000);
+  while (Date.now() < fim) { var L = lerTela(), t = achaTexto(L, re); if (t) return { t: t, L: L }; dorme(600); }
+  return null;
+}
+function logar() {
+  etapa("login", "fazendo");
+  var email = "", fim = Date.now() + 240000, ultimo = "", tentGear = 0;
+  while (rodando && Date.now() < fim) {
+    var L = lerTela(), t, feito = "";
+    if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
+      // código: pede no painel e digita uma caixinha por vez
+      var cod = "";
+      while (rodando && cod.length != 6) {
+        cod = String(perguntar("Código de verificação (6 números) que chegou em " + (email || "o e-mail") + ":", null)).replace(/\D/g, "");
+        if (cod.length != 6) log("O código precisa ter 6 números (veio " + cod.length + ")");
+      }
+      var v = achaTexto(L, /^VOLTAR$/i);
+      if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
+      if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
+      for (var i = 0; i < 6; i++) {
+        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(350);
+        escrever(cod.charAt(i), true); dorme(250);
+      }
+      dorme(800);
+      var r = esperarTexto(/^ENVIAR$/i, 5000);
+      if (r) { toca(r.t.x, r.t.y); feito = "código digitado: ENVIAR"; }
+      else feito = "código digitado (não achei o ENVIAR)";
+      log("Login: " + feito);
+      dorme(3000);
+      etapa("login", "feito", email);
+      return true;
+    } else if (achaTexto(L, /Inicie sess.o com o seu Supercell/i) || achaTexto(L, /endere.o de e-mail\.?$/i)) {
+      while (rodando && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        email = String(perguntar("E-mail para logar na conta (Supercell ID):", null)).trim();
+        if (!/@/.test(email)) log("Isso não parece um e-mail: " + email);
+      }
+      etapa("login", "fazendo", email);
+      var campo = achaTexto(L, /Insira o seu endere/i) || achaTexto(L, /@/);
+      if (campo) toca(campo.x, campo.y);
+      else { var en0 = achaTexto(L, /ENVIAR MENSAGEM/i); if (en0) toca(en0.x - 120, en0.y - 100); }
+      dorme(1000);
+      escrever(email, true); dorme(1000);
+      var r2 = esperarTexto(/ENVIAR MENSAGEM/i, 3000);
+      if (!r2) { voltarAndroid(); dorme(1000); r2 = esperarTexto(/ENVIAR MENSAGEM/i, 4000); }   // fecha o teclado
+      if (r2) { toca(r2.t.x, r2.t.y); feito = "e-mail " + email + ": ENVIAR MENSAGEM"; dorme(3000); }
+      else feito = "escrevi o e-mail mas não achei o ENVIAR MENSAGEM";
+    } else if ((t = achaTexto(L, /INICIAR SESS/i))) {
+      toca(t.x, t.y); feito = "INICIAR SESSÃO COM O SUPERCELL ID"; dorme(2500);
+    } else if (achaTexto(L, /Supercell ID/i) && (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i))) {
+      var sid = achaTexto(L, /^Supercell ID$/i), nao = null;
+      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?N.o$/i.test(L[j].t) && (!sid || (L[j].y > sid.y && L[j].y < sid.y + 60))) nao = L[j];
+      if (nao) { toca(nao.x, nao.y); feito = "Configurações: Supercell ID (Não)"; }
+      else if (sid) { toca(sid.x, sid.y + 40); feito = "Configurações: botão abaixo de Supercell ID"; }
+      dorme(2500);
+    } else if (tentGear < 4) {
+      tentGear++; toca(ENGRENAGEM[0], ENGRENAGEM[1]); feito = "engrenagem"; dorme(2000);
+    }
+    if (feito) { log("Login: " + feito); continue; }
+    var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
+    if (tx != ultimo) { ultimo = tx; log("(login: esperando... textos: " + tx + ")"); }
+    dorme(800);
+  }
+  if (rodando) hist("Login: demorou demais (4 min). Parei.");
+  return false;
+}
+
 // No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
 function concluir() {
   if (!cloneAtual) return;
@@ -357,8 +431,9 @@ function bot() {
     cloneAtual = 0; zerarEtapas();
     if (!prepararBoomBeach()) errarAtual("não deu (veja o histórico)");
     else {
-      if (comecoDoJogo()) hist("Começo do jogo feito. Parei aqui: me ensine o próximo passo.");
-      else errarAtual("não deu (veja o histórico)");
+      if (!comecoDoJogo()) errarAtual("não deu (veja o histórico)");
+      else if (!logar()) errarAtual("não deu (veja o histórico)");
+      else hist("Código enviado. Parei aqui: me ensine o próximo passo.");
       concluir();
     }
   } catch (e) {

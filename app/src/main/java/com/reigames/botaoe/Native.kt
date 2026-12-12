@@ -76,6 +76,8 @@ class Native(private val rt: Runtime) {
     fun moverPara(x: Double, y: Double, ms: Double): Boolean = acc().moverPara(x.toFloat(), y.toFloat(), ms.toLong())
     fun soltar(): Boolean = acc().soltar()
     fun escrever(t: String): Boolean = acc().escrever(t)
+    /** Escreve sem apertar Enter depois (ex.: caixinhas do código, que enviariam o formulário pela metade). */
+    fun escreverSemEnter(t: String): Boolean = acc().escrever(t, false)
     fun voltar(): Boolean = acc().voltar()
     /** Códigos colados no painel do computador (para o bot do suporte). */
     fun codigosPainel(): String = Painel.codigos

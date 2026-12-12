@@ -54,7 +54,10 @@ function arrastar(pts, hold, ms) { var f = []; for (var i = 0; i < pts.length; i
 function pegar(x, y, hold) { return !!__n.pegar(x, y, hold || 400); }
 function moverPara(x, y, ms) { return !!__n.moverPara(x, y, ms || 600); }
 function soltar() { return !!__n.soltar(); }
-function escrever(t) { return !!__n.escrever(__s(t)); }
+function escrever(t, semEnter) {
+  if (semEnter) { try { return !!__n.escreverSemEnter(__s(t)); } catch (e) {} }
+  return !!__n.escrever(__s(t));
+}
 function swipe(x1, y1, x2, y2, d) { __n.swipe(x1, y1, x2, y2, d || 300); return true; }
 function currentPackage() { return __s(__n.pkg()); }
 
