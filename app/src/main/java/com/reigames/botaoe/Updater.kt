@@ -49,7 +49,13 @@ object Updater {
      *  Usa a API do GitHub (não guarda cópia antiga); se ela falhar (limite de uso), cai no link raw. */
     private fun arquivoRepo(nome: String): String =
         try { get("https://api.github.com/repos/$REPO/contents/$nome?ref=main&t=" + System.currentTimeMillis(), "application/vnd.github.raw") }
-        catch (_: Exception) { get(RAW + nome + "?t=" + System.currentTimeMillis()) }
+        catch (_: Exception) {
+            // A API recusou (limite de 60/hora por casa). O link raw "main" fica uns 5 min com a versão antiga guardada,
+            // então pega o código do último envio pelo feed de commits (não conta no limite) e baixa por ele.
+            val sha = try { Regex("Commit/([0-9a-f]{40})").find(get("https://github.com/$REPO/commits/main.atom"))?.groupValues?.get(1) } catch (_: Exception) { null }
+            if (sha != null) get("https://raw.githubusercontent.com/$REPO/$sha/$nome")
+            else get(RAW + nome + "?t=" + System.currentTimeMillis())
+        }
 
     private fun get(url: String, accept: String? = null): String {
         val con = URL(url).openConnection() as HttpURLConnection
