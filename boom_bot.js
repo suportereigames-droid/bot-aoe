@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-10";
+var VERSAO_SCRIPT = "boom-12";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -18,7 +18,39 @@ function pararAgora() {
   if (rodando) return;
   try { if (botThread && java.lang.Thread.currentThread().equals(botThread)) throw "parado"; } catch (e) { if (e === "parado") throw e; }
 }
-function dorme(ms) { var fim = Date.now() + ms; while (Date.now() < fim) { pararAgora(); sleep(Math.min(250, fim - Date.now())); } }
+function dorme(ms) { var fim = Date.now() + ms; while (Date.now() < fim) { pararAgora(); checarPend(); sleep(Math.min(250, fim - Date.now())); } }
+
+// ---------------- perguntas adiantadas (e-mail e código) ----------------
+// Ficam abertas no painel enquanto o bot trabalha; você responde quando quiser.
+// Depois do e-mail, já abre a do código.
+var PEND = null, RESP = { email: "", codigo: "" };
+function abrirPend(tipo, texto) {
+  try { PEND = { tipo: tipo, texto: texto, id: String(__n.perguntaAbrir(texto, "[]", "texto")) }; } catch (e) { PEND = null; log("Painel antigo: não deu para perguntar adiantado (" + e + ")"); }
+}
+function checarPend() {
+  if (!PEND) return;
+  var r = null;
+  try { r = __n.perguntaResposta(PEND.id); } catch (e) { return; }
+  if (r === null || r === undefined) return;
+  r = String(r).trim();
+  var p = PEND; PEND = null;
+  if (p.tipo == "email") {
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r)) { log("Isso não parece um e-mail: " + r); abrirPend("email", p.texto); return; }
+    RESP.email = r; hist("E-mail recebido: " + r);
+    try { for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i].id == "login") { ETAPAS[i].info = r; mandarEtapas(); } } catch (e) {}
+    abrirPend("codigo", "Código de verificação (6 números) que vai chegar em " + r + ":\n(responda quando chegar; o bot continua trabalhando)");
+  } else if (p.tipo == "codigo") {
+    var c = r.replace(/\D/g, "");
+    if (c.length != 6) { log("O código precisa ter 6 números (veio " + c.length + ")"); abrirPend("codigo", p.texto); return; }
+    RESP.codigo = c; hist("Código recebido: " + c);
+  }
+}
+// espera a resposta adiantada chegar (enquanto isso, a pergunta fica no painel)
+function esperarResp(campo) {
+  status("Esperando o " + (campo == "email" ? "e-mail" : "código") + " no painel...");
+  while (rodando && !RESP[campo]) dorme(400);
+  return RESP[campo];
+}
 
 // ---------------- tela, textos, toques ----------------
 var PACOTE_CLONE = "com.pengyou.cloneapp";
@@ -92,7 +124,12 @@ function errarAtual(msg) { for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i]
 var MAX_USOS = 3, cloneAtual = 0;
 function usosClone(n) { var d = store.get("clone" + n, null); return d ? (d.usos || 0) : 0; }
 function salvarUsos(n, u) { store.put("clone" + n, { usos: u }); }
-function perguntar(texto, opcoes) { status("Esperando sua resposta no painel..."); return app.perguntar(texto, opcoes, pararAgora); }
+function perguntar(texto, opcoes) {
+  status("Esperando sua resposta no painel...");
+  var guardada = PEND; PEND = null;          // a pergunta adiantada sai do painel enquanto esta é respondida...
+  try { return app.perguntar(texto, opcoes, pararAgora); }
+  finally { if (guardada) abrirPend(guardada.tipo, guardada.texto); }   // ...e volta depois
+}
 
 // Conta os pontos amarelos (a bolinha do "segundo app" da Xiaomi) no canto de baixo à esquerda do ícone, acima do nome
 function amarelos(img, o) {
@@ -254,6 +291,8 @@ function prepararBoomBeach() {
     var r2 = perguntar("Clone " + n + ": o Boom Beach já foi usado " + usos + " de " + MAX_USOS + " vezes.\nUsar o mesmo ou criar um novo?", ["O mesmo", "Novo"]);
     novo = /novo/i.test(r2);
   }
+  RESP = { email: "", codigo: "" };
+  abrirPend("email", "E-mail para logar na conta (Supercell ID):\n(pode responder já; o bot continua trabalhando)");
   if (novo) {
     if (bb && !excluirBoomBeach(bb)) return false;
     if (!clonarBoomBeach()) return false;
@@ -350,16 +389,14 @@ function esperarTexto(re, ms) {
 }
 function logar() {
   etapa("login", "fazendo");
-  var email = "", fim = Date.now() + 240000, ultimo = "", tentGear = 0;
+  var email = RESP.email, fim = Date.now() + 600000, ultimo = "", tentGear = 0;
   while (rodando && Date.now() < fim) {
     var L = lerTela(), t, feito = "";
     if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
       // código: pede no painel e digita uma caixinha por vez
-      var cod = "";
-      while (rodando && cod.length != 6) {
-        cod = String(perguntar("Código de verificação (6 números) que chegou em " + (email || "o e-mail") + ":", null)).replace(/\D/g, "");
-        if (cod.length != 6) log("O código precisa ter 6 números (veio " + cod.length + ")");
-      }
+      if (!RESP.codigo && PEND && PEND.tipo != "codigo") abrirPend("codigo", "Código de verificação (6 números) que chegou em " + email + ":");
+      var cod = esperarResp("codigo");
+      if (!cod) return false;
       var v = achaTexto(L, /^VOLTAR$/i);
       if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
       if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
@@ -368,6 +405,13 @@ function logar() {
         escrever(cod.charAt(i), true); dorme(250);
       }
       dorme(800);
+      // confere se os 6 números apareceram nas caixinhas
+      var Ld = lerTela(), achados = "";
+      for (var q2 = 0; q2 < Ld.length; q2++) if (Math.abs(Ld[q2].y - (v.y + CAIXAS_DY)) < 30) achados += Ld[q2].t.replace(/\D/g, "");
+      if (achados.length < 6) {
+        hist("Login: as caixinhas do código não ficaram completas (li \"" + achados + "\")");
+        perguntar("Não consegui digitar o código. Digite " + cod + " nas caixinhas do tablet e depois toque em Pronto.", ["Pronto"]);
+      }
       var r = esperarTexto(/^ENVIAR$/i, 5000);
       if (r) { toca(r.t.x, r.t.y); feito = "código digitado: ENVIAR"; }
       else feito = "código digitado (não achei o ENVIAR)";
@@ -376,16 +420,23 @@ function logar() {
       etapa("login", "feito", email);
       return true;
     } else if (achaTexto(L, /Inicie sess.o com o seu Supercell/i) || achaTexto(L, /endere.o de e-mail\.?$/i)) {
-      while (rodando && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-        email = String(perguntar("E-mail para logar na conta (Supercell ID):", null)).trim();
-        if (!/@/.test(email)) log("Isso não parece um e-mail: " + email);
-      }
+      if (!RESP.email && !PEND) abrirPend("email", "E-mail para logar na conta (Supercell ID):");
+      email = esperarResp("email");
+      if (!email) return false;
       etapa("login", "fazendo", email);
       var campo = achaTexto(L, /Insira o seu endere/i) || achaTexto(L, /@/);
       if (campo) toca(campo.x, campo.y);
       else { var en0 = achaTexto(L, /ENVIAR MENSAGEM/i); if (en0) toca(en0.x - 120, en0.y - 100); }
       dorme(1000);
-      escrever(email, true); dorme(1000);
+      escrever(email, false); dorme(1000);
+      // confere se o e-mail apareceu no campo; se não, pede para você digitar
+      var parte = email.split("@")[0].toLowerCase();
+      var Lc = lerTela(), apareceu = false;
+      for (var q = 0; q < Lc.length; q++) if (Lc[q].t.toLowerCase().replace(/\s/g, "").indexOf(parte) >= 0) apareceu = true;
+      if (!apareceu) {
+        hist("Login: não consegui escrever o e-mail no campo");
+        perguntar("Não consegui escrever o e-mail. Digite " + email + " no campo do tablet (na mão ou pelo \"controlar\" do painel) e depois toque em Pronto.", ["Pronto"]);
+      }
       var r2 = esperarTexto(/ENVIAR MENSAGEM/i, 3000);
       if (!r2) { voltarAndroid(); dorme(1000); r2 = esperarTexto(/ENVIAR MENSAGEM/i, 4000); }   // fecha o teclado
       if (r2) { toca(r2.t.x, r2.t.y); feito = "e-mail " + email + ": ENVIAR MENSAGEM"; dorme(3000); }
@@ -406,13 +457,14 @@ function logar() {
     if (tx != ultimo) { ultimo = tx; log("(login: esperando... textos: " + tx + ")"); }
     dorme(800);
   }
-  if (rodando) hist("Login: demorou demais (4 min). Parei.");
+  if (rodando) hist("Login: demorou demais (10 min). Parei.");
   return false;
 }
 
 // No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
 function concluir() {
   if (!cloneAtual) return;
+  PEND = null;
   etapa("concluir", "fazendo");
   var r = perguntar("Clone " + cloneAtual + ": o suporte deu certo?\n\"Concluído\" conta 1 uso neste Boom Beach (agora " + usosClone(cloneAtual) + " de " + MAX_USOS + ").", ["Concluído", "Não deu certo (não conta)"]);
   if (/^Conclu/i.test(r)) {
@@ -440,6 +492,7 @@ function bot() {
     if (String(e).indexOf("parado") < 0) { hist("Erro: " + e); errarAtual("erro"); }
     else { hist("Parado por você"); errarAtual("parado"); }
   } finally {
+    PEND = null; try { __n.perguntaFechar(); } catch (e) {}
     rodando = false;
     status("Parado");
     atualizarBolha();

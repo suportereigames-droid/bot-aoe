@@ -80,16 +80,41 @@ class TapService : AccessibilityService() {
     }
     // ---- Escrever num campo de texto (sem usar o teclado do aparelho) ----
     fun escrever(texto: String, enter: Boolean = true): Boolean {
-        val root = rootInActiveWindow ?: return false
+        // 1º jeito (Android 13+): digita como se fosse o teclado. Funciona em jogos, páginas e apps clonados.
+        if (digitar(texto, enter)) return true
+        // 2º jeito: coloca o texto direto no campo (só funciona quando o campo aparece para a acessibilidade)
+        val root = rootInActiveWindow ?: run { Log.i("Escrever: não achei a janela"); return false }
         var alvo = root.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
         if (alvo == null || !alvo.isEditable) alvo = acharEditavel(root)
-        if (alvo == null) return false
+        if (alvo == null) { Log.i("Escrever: não achei o campo de texto (e o jeito do teclado não está disponível)"); return colar(texto) }
         val args = android.os.Bundle()
         args.putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, texto)
         val ok = alvo.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT, args)
         if (enter && android.os.Build.VERSION.SDK_INT >= 30)
             try { alvo.performAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id) } catch (_: Exception) {}
         return ok
+    }
+    /** Android 13+: o serviço de acessibilidade escreve no campo que estiver com o cursor, como um teclado. */
+    private fun digitar(texto: String, enter: Boolean): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33) return false
+        return try {
+            val ic = inputMethod?.currentInputConnection
+            if (ic == null) { Log.i("Escrever: nenhum campo com o cursor para digitar"); return false }
+            ic.commitText(texto, 1, null)
+            if (enter) ic.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
+            true
+        } catch (e: Exception) { Log.i("Escrever (teclado) falhou: $e"); false }
+    }
+    /** Último recurso: copia o texto e manda colar no campo com o cursor. */
+    fun colar(texto: String): Boolean {
+        return try {
+            val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("bot", texto))
+            val alvo = rootInActiveWindow?.findFocus(android.view.accessibility.AccessibilityNodeInfo.FOCUS_INPUT)
+            val ok = alvo?.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_PASTE) == true
+            Log.i(if (ok) "Escrever: colei o texto" else "Escrever: copiei o texto (dá para colar segurando no campo)")
+            ok
+        } catch (e: Exception) { Log.i("Colar falhou: $e"); false }
     }
     private fun acharEditavel(n: android.view.accessibility.AccessibilityNodeInfo): android.view.accessibility.AccessibilityNodeInfo? {
         if (n.isEditable) return n
