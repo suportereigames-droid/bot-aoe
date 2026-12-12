@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-12";
+var VERSAO_SCRIPT = "boom-13";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -213,16 +213,21 @@ function excluirBoomBeach(bb) {
   hist("Excluindo o Boom Beach atual");
   swipe(bb.x * SX, (bb.y - 45) * SY, bb.x * SX + 2, (bb.y - 45) * SY + 2, 1300);   // segurar
   dorme(1200);
-  var fim = Date.now() + 15000, tocouMenu = false;
+  var fim = Date.now() + 25000, tocouMenu = false;
   while (Date.now() < fim) {
     var img = tela(), L = textos(img); img.recycle();
     var menu = achaTexto(L, /Modificar nome/i) || achaTexto(L, /Relat.rio de erro/i);
-    if (menu) { var ex = achaTexto(L, /^Excluir$/i); if (ex) { toca(ex.x, ex.y); tocouMenu = true; dorme(1200); continue; } }
+    if (menu) {
+      // o leitor às vezes junta o ícone da lixeira com o texto ("回 Excluir"), então procura "Excluir" em qualquer parte
+      var ex = achaTexto(L, /Excluir/i);
+      if (ex) { log("Menu: tocando em " + ex.t); toca(ex.x, ex.y); tocouMenu = true; dorme(1500); continue; }
+      log("Menu aberto mas não achei o Excluir. Textos: " + L.slice(0, 14).map(function (o) { return o.t; }).join(" | "));
+    }
     if (tocouMenu) {
       if (achaTexto(L, /^Clone App$/i) && !achaTexto(L, /Boom Beach/i)) { hist("Boom Beach excluído ✔"); return true; }
       // janela de confirmação: toca no botão de confirmar (o mais embaixo)
       var conf = null;
-      for (var i = 0; i < L.length; i++) if (/^(excluir|ok|confirmar|sim|apagar|deletar|remover)$/i.test(L[i].t) && (!conf || L[i].y > conf.y)) conf = L[i];
+      for (var i = 0; i < L.length; i++) if (/^\W*(excluir|ok|confirmar|sim|apagar|deletar|remover|delete)\W*$/i.test(L[i].t) && (!conf || L[i].y > conf.y)) conf = L[i];
       if (conf) { hist("Confirmando: " + conf.t); toca(conf.x, conf.y); dorme(1500); continue; }
       log("Tela depois do Excluir: " + L.slice(0, 12).map(function (o) { return o.t; }).join(" | "));
     }
