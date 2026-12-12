@@ -73,7 +73,25 @@ var app = {
   openAppSetting: function (p) { __n.openAppSetting(__s(p)); },
   launch: function (p) { __n.launch(__s(p)); },
   marcarRodando: function (b) { __n.marcarRodando(!!b); },
-  autoIniciar: function () { return !!__n.autoIniciar(); }
+  autoIniciar: function () { return !!__n.autoIniciar(); },
+  apps: function () { var a = __n.apps(), o = []; for (var i = 0; i < a.length; i++) { var p = __s(a[i]).split("|"); o.push({ nome: p[0], pacote: p[1], atividade: p[2] }); } return o; },
+  // Pergunta no painel e espera a resposta. opcoes = ["Sim","Não"] (botões) ou null (texto livre).
+  // checar(): chamada enquanto espera (o script usa para parar quando mandam parar).
+  perguntar: function (texto, opcoes, checar) {
+    var id = __s(__n.perguntaAbrir(__s(texto), JSON.stringify(opcoes || []), opcoes ? "botoes" : "texto"));
+    try {
+      while (true) {
+        var r = __n.perguntaResposta(id);
+        if (r !== null && r !== undefined) return __s(r);
+        if (checar) checar();
+        sleep(300);
+      }
+    } finally { try { __n.perguntaFechar(); } catch (e) {} }
+  },
+  abrirClonado: function (p) { return __s(__n.abrirClonado(__s(p))); },
+  inicio: function () { try { return !!__n.inicio(); } catch (e) { return false; } },
+  historico: function (s) { __n.historico(__s(s)); },
+  pacoteNaFrente: function () { try { return __s(__n.pkg()); } catch (e) { return ""; } }
 };
 
 var storages = {

@@ -39,7 +39,7 @@ class MainActivity : Activity() {
                 val outros = Painel.listaOutros()
                 if (outros.isEmpty()) l.addView(TextView(this@MainActivity).apply {
                     text = "Nenhum outro aparelho com o Bot aberto nesta rede ainda."; textSize = 13f; setTextColor(Color.parseColor("#90A4AE")) })
-                for (o in outros) l.addView(botao((if (o.rodando) "🟢 " else "⚪ ") + o.nome + " · " + o.bot, "#1565C0") {
+                for (o in outros) l.addView(botao("📱 " + o.nome, "#1565C0") {
                     // abre o painel do outro aparelho (com a minha senha: funciona se for a mesma nos dois)
                     try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(o.url + "/?s=" + Painel.senha(this@MainActivity)))) } catch (_: Exception) { msg("Não consegui abrir " + o.url) }
                 })

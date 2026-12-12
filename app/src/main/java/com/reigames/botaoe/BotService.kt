@@ -100,6 +100,7 @@ class BotService : Service() {
 
     fun pararBot() {
         runtime?.stop(); runtime = null
+        Painel.pergunta = null
         try { trava?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
         trava = null
     }

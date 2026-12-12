@@ -101,6 +101,48 @@ class Native(private val rt: Runtime) {
             }
         } catch (e: Exception) { Log.i("Não consegui manter a tela ligada: $e") }
     }
+    /** Apps que aparecem na tela de apps: "nome|pacote|atividade" (para achar o Clone App / o Boom Beach clonado). */
+    fun apps(): Array<String> {
+        val pm = c.packageManager
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        return pm.queryIntentActivities(i, 0).map {
+            it.loadLabel(pm).toString().replace("|", "/") + "|" + it.activityInfo.packageName + "|" + it.activityInfo.name
+        }.distinct().toTypedArray()
+    }
+    /** Histórico que fica guardado (não some quando fecha o bot); o painel mostra. */
+    fun historico(s: String) {
+        val l = java.text.SimpleDateFormat("dd/MM HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + s
+        try { File(c.filesDir, "historico_boom.txt").appendText(l + "\n") } catch (_: Exception) {}
+        Log.i(s)
+    }
+    // ---------- perguntas no painel ----------
+    fun perguntaAbrir(texto: String, opcoesJson: String, tipo: String): String {
+        val id = System.currentTimeMillis().toString()
+        Painel.resposta = null
+        Painel.pergunta = JSONObject().put("id", id).put("texto", texto).put("opcoes", JSONArray(opcoesJson)).put("tipo", tipo).toString()
+        Log.i("❓ $texto  (responda no painel)")
+        return id
+    }
+    fun perguntaResposta(id: String): String? { val r = Painel.resposta; return if (r != null && r.first == id) { Painel.pergunta = null; Painel.resposta = null; r.second } else null }
+    fun perguntaFechar() { Painel.pergunta = null }
+    /** Abre o app no outro usuário (ex.: o "Segundo app" / dual app da Xiaomi). Devolve "ok ..." ou "nao ..." com o que achou. */
+    fun abrirClonado(p: String): String {
+        val la = c.getSystemService(Context.LAUNCHER_APPS_SERVICE) as android.content.pm.LauncherApps
+        val eu = android.os.Process.myUserHandle()
+        val info = StringBuilder()
+        try {
+            val perfis = la.profiles
+            info.append("perfis: ${perfis.size}")
+            for (u in perfis) {
+                if (u == eu) continue
+                val acts = try { la.getActivityList(p, u) } catch (e: Exception) { emptyList() }
+                info.append("; $u tem ${acts.size}")
+                if (acts.isNotEmpty()) { la.startMainActivity(acts[0].componentName, u, null, null); return "ok $info" }
+            }
+        } catch (e: Exception) { info.append(" erro $e") }
+        return "nao $info"
+    }
+    fun inicio(): Boolean = acc().inicio()
     fun autoIniciar(): Boolean { val a = BotService.autoIniciar; BotService.autoIniciar = false; return a }
     fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
     private fun dm() = android.util.DisplayMetrics().also {

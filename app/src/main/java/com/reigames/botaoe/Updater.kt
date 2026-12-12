@@ -21,7 +21,8 @@ object Updater {
     data class Bot(val id: String, val nome: String, val arquivo: String, val versao: String, val marca: String)
     val BOTS = listOf(
         Bot("aoe", "Age of Empires Mobile", "aoe_bot.js", "versao.txt", "Bot AoE"),
-        Bot("hayday", "Hay Day (tutorial)", "hayday_bot.js", "versao_hayday.txt", "Bot Hay Day")
+        Bot("hayday", "Hay Day (tutorial)", "hayday_bot.js", "versao_hayday.txt", "Bot Hay Day"),
+        Bot("boom", "Suporte Boom Beach", "boom_bot.js", "versao_boom.txt", "Suporte Boom Beach")
     )
     fun bot(id: String) = BOTS.firstOrNull { it.id == id } ?: BOTS[0]
     fun botAtual(c: Context): String = c.getSharedPreferences("bot", 0).getString("atual", "aoe") ?: "aoe"
@@ -77,17 +78,18 @@ object Updater {
 
     /** Procura APK novo. Se tiver, baixa e abre o instalador. */
     fun atualizarApp(c: Context): String {
-        val js = JSONObject(get("https://api.github.com/repos/$REPO/releases/latest"))
-        val tag = js.getString("tag_name")             // ex.: v12
+        // Descobre a versão mais nova pelo redirecionamento da página "latest" do GitHub
+        // (não usa a API, que tem limite de 60 consultas por hora e dava erro 403)
+        val r = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
+        r.instanceFollowRedirects = false
+        r.setRequestProperty("User-Agent", "BotAoE")
+        r.connectTimeout = 15000; r.readTimeout = 30000
+        val destino = r.getHeaderField("Location") ?: throw Exception("não consegui ver a versão nova (erro ${r.responseCode})")
+        r.disconnect()
+        val tag = destino.substringAfterLast("/")           // ex.: v12
         val num = tag.trimStart('v').toIntOrNull() ?: 0
         if (num <= BuildConfig.VERSION_CODE) return "O app já está na versão mais nova (${BuildConfig.VERSION_NAME})"
-        val assets = js.getJSONArray("assets")
-        var link: String? = null
-        for (i in 0 until assets.length()) {
-            val a = assets.getJSONObject(i)
-            if (a.getString("name").endsWith(".apk")) link = a.getString("browser_download_url")
-        }
-        if (link == null) return "A versão $tag não tem APK"
+        val link = "https://github.com/$REPO/releases/download/$tag/app-release.apk"
         val dest = File(c.cacheDir, "BotAoE.apk")
         val con = URL(link).openConnection() as HttpURLConnection
         con.instanceFollowRedirects = true

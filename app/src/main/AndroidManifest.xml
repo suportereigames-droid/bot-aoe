@@ -17,6 +17,11 @@
     <queries>
         <package android:name="com.proximabeta.aoemobile" />
         <package android:name="com.supercell.hayday" />
+        <!-- para o Suporte Boom Beach achar o Clone App (e o Boom Beach clonado) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application

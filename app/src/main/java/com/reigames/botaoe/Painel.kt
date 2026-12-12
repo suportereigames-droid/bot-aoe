@@ -26,6 +26,9 @@ import java.net.URLDecoder
 object Painel {
     const val PORTA = 8080
     @Volatile private var srv: ServerSocket? = null
+    // Pergunta do bot (aparece no painel; a resposta volta para o script)
+    @Volatile var pergunta: String? = null     // JSON {id, texto, opcoes:[...], tipo:"botoes"|"texto"}
+    @Volatile var resposta: Pair<String, String>? = null
     @Volatile var codigos: String = ""        // códigos colados no painel (os bots leem com app.codigosPainel())
     private val main = Handler(Looper.getMainLooper())
 
@@ -171,6 +174,11 @@ object Painel {
                 val r = try { Updater.atualizarBot(c, id) } catch (e: Exception) { "Erro: ${e.message}" }
                 enviar(out, 200, "text/plain; charset=utf-8", r.toByteArray())
             }
+            "/api/responder" -> {
+                val id = q["id"] ?: ""
+                if (pergunta?.contains("\"id\":\"$id\"") == true) { resposta = Pair(id, corpo.trim()); Log.i("Painel: resposta \"" + corpo.trim() + "\"") }
+                enviar(out, 200, "text/plain; charset=utf-8", "ok".toByteArray())
+            }
             "/api/codigos" -> {
                 if (metodo == "POST") { codigos = corpo; Log.i("Painel: códigos recebidos (" + Regex("\\d").findAll(corpo).count() + " dígitos)") }
                 enviar(out, 200, "text/plain; charset=utf-8", codigos.toByteArray())
@@ -180,6 +188,11 @@ object Painel {
                 val txt = lerImagem(bruto)
                 if (txt == null) enviar(out, 400, "text/plain; charset=utf-8", "Não consegui ler a imagem".toByteArray())
                 else { Log.i("Painel: li a imagem (" + Regex("\\d").findAll(txt).count() + " dígitos)"); enviar(out, 200, "text/plain; charset=utf-8", txt.toByteArray()) }
+            }
+            "/api/historico" -> {
+                val f = java.io.File(c.filesDir, "historico_boom.txt")
+                val t = if (f.exists()) f.readLines().takeLast(300).joinToString("\n") else "(vazio)"
+                enviar(out, 200, "text/plain; charset=utf-8", t.toByteArray())
             }
             "/api/tela.jpg" -> {
                 val jpg = tela()
@@ -229,7 +242,8 @@ object Painel {
             sb.append("{\"id\":\"").append(b.id).append("\",\"nome\":\"").append(esc(b.nome)).append("\",\"versao\":\"")
               .append(esc(try { Updater.versaoDe(c, b.id) } catch (_: Exception) { "?" })).append("\",\"tem\":").append(Updater.temBot(c, b.id)).append("}")
         }
-        sb.append("],\"log\":\"").append(esc(Log.text().lines().takeLast(80).joinToString("\n"))).append("\"}")
+        sb.append("],\"pergunta\":").append(pergunta ?: "null")
+        sb.append(",\"log\":\"").append(esc(Log.text().lines().takeLast(80).joinToString("\n"))).append("\"}")
         return sb.toString()
     }
 
@@ -307,10 +321,11 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
 <div id="st">…</div>
 <div class="grid">
  <div>
+  <div class="card" id="cardperg" style="display:none;margin-bottom:14px;border:2px solid #f2c14e"><b>❓ O bot está perguntando</b><div id="perg"></div></div>
   <div class="card"><b>Bots</b><div id="bots"></div>
    <button class="r" onclick="cmd('/api/parar')">■ Parar o bot</button>
    <div id="msg"></div></div>
-  <div class="card" style="margin-top:14px"><b>Códigos (suporte)</b><br><small>Cole os 3 códigos juntos; o bot separa.</small>
+  <div class="card" id="cardcod" style="margin-top:14px;display:none"><b>Códigos (Suporte Boom Beach)</b><br><small>Cole os 3 códigos juntos; o bot separa.</small>
    <textarea id="cod" placeholder="Cole aqui os 3 códigos (ou anexe a imagem)"></textarea>
    <button onclick="enviarCod()">Enviar códigos</button>
    <label style="display:inline-block;margin-top:6px"><input type="file" id="img" accept="image/*" style="display:none" onchange="anexar(this)"><span style="background:#37474f;padding:8px 12px;border-radius:8px;cursor:pointer;display:inline-block">📎 Anexar imagem</span></label></div>
@@ -318,6 +333,7 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
  <div>
   <div class="card"><b>Tela do aparelho</b> <button onclick="verTela()">Atualizar</button> <label><input type="checkbox" id="auto"> ao vivo</label>
    <img id="tela" alt=""></div>
+  <div class="card" id="cardhist" style="margin-top:14px;display:none"><b>Histórico do suporte</b><pre id="hist" style="height:200px"></pre></div>
   <div class="card" style="margin-top:14px"><b>Registro</b><pre id="log"></pre></div>
  </div>
 </div>
@@ -329,17 +345,31 @@ async function anexar(el){const f=el.files[0];if(!f)return;msg('Lendo a imagem�
  try{const r=await fetch('/api/imagem',{method:'POST',body:f});const t=await r.text();
   if(r.ok){document.getElementById('cod').value=t;msg('Texto lido da imagem: confira e toque em Enviar códigos')}else msg(t)}catch(e){msg('Erro ao enviar a imagem')}
  el.value=''}
+let pergId='';
+function mostrarPergunta(p){const C=document.getElementById('cardperg');
+ if(!p){C.style.display='none';pergId='';return}
+ C.style.display='block';if(p.id==pergId)return;pergId=p.id;
+ let h='<p style="font-size:16px;white-space:pre-wrap">'+p.texto.replace(/</g,'&lt;')+'</p>';
+ if(p.tipo=='texto')h+='<input id="resp" style="width:70%;padding:8px;border-radius:8px;border:0;font-size:15px"> <button class="g" onclick="responder(document.getElementById(\'resp\').value)">Enviar</button>';
+ else for(const o of p.opcoes)h+='<button class="g" onclick="responder(this.dataset.o)" data-o="'+o.replace(/"/g,'&quot;')+'">'+o.replace(/</g,'&lt;')+'</button>';
+ document.getElementById('perg').innerHTML=h}
+async function responder(r){if(!r)return;await fetch('/api/responder?id='+pergId,{method:'POST',body:r});msg('Resposta enviada: '+r);document.getElementById('cardperg').style.display='none'}
 function verTela(){document.getElementById('tela').src='/api/tela.jpg?t='+Date.now()}
 async function atual(){
  try{const r=await fetch('/api/status');if(r.status==401){location.href='/';return}const d=await r.json();
   document.getElementById('ap').textContent=d.aparelho;
-  document.getElementById('outros').innerHTML=d.outros.length?' · outros: '+d.outros.map(o=>'<a style="color:#81d4fa" href="'+o.url+'/">'+(o.rodando?'🟢 ':'')+o.nome+'</a>').join(' · '):'';
+  document.getElementById('outros').innerHTML=d.outros.length?' · outros: '+d.outros.map(o=>'<a style="color:#81d4fa" href="'+o.url+'/">'+o.nome+'</a>').join(' · '):'';
   document.getElementById('st').innerHTML=(d.rodando?'🟢 Rodando':(d.aberto?'🔴 Aberto, parado':'⚪ Fechado'))+' · bot: <b>'+d.atual+'</b>'+(d.captura?'':' · <span style="color:#ff8a65">falta liberar a captura no aparelho</span>');
   let h='';for(const b of d.bots){h+='<div class="bot"><b>'+b.nome+'</b> <span class="v">'+(b.tem?b.versao:'não baixado')+'</span><br>'+
    '<button class="g" onclick="cmd(\'/api/play?bot='+b.id+'&ja=1\')">▶ Iniciar já</button>'+
    '<button onclick="cmd(\'/api/play?bot='+b.id+'&ja=0\')">Só o menu</button>'+
    '<button class="y" onclick="msg(\'Atualizando…\');cmd(\'/api/atualizar?bot='+b.id+'\')">⬇ Atualizar</button></div>'}
   document.getElementById('bots').innerHTML=h;
+  mostrarPergunta(d.pergunta);
+  // os códigos só aparecem quando o bot escolhido é o do Suporte Boom Beach
+  document.getElementById('cardcod').style.display=(d.atual=='boom')?'block':'none';
+  document.getElementById('cardhist').style.display=(d.atual=='boom')?'block':'none';
+  if(d.atual=='boom'){try{const H=document.getElementById('hist'),f2=H.scrollTop+H.clientHeight>=H.scrollHeight-20;H.textContent=await (await fetch('/api/historico')).text();if(f2)H.scrollTop=H.scrollHeight}catch(e){}}
   const L=document.getElementById('log'),fim=L.scrollTop+L.clientHeight>=L.scrollHeight-20;L.textContent=d.log;if(fim)L.scrollTop=L.scrollHeight;
  }catch(e){document.getElementById('st').textContent='Sem conexão com o aparelho'}
 }
