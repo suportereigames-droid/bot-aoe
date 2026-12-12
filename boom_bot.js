@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-3";
+var VERSAO_SCRIPT = "boom-5";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -55,13 +55,42 @@ function achaImg(img, nome, reg, conf) {
   return [p.x + T[nome].getWidth() / 2, p.y + T[nome].getHeight() / 2];
 }
 
+// ---------------- progresso (aparece no painel) ----------------
+// estado: pendente | fazendo | feito | pulado | erro. info = detalhe (ex.: o código); copiar = mostra botão Copiar
+var ETAPAS = [
+  { id: "clone", nome: "Abrir o clone" },
+  { id: "boom", nome: "Boom Beach (mesmo ou novo)" },
+  { id: "jogo", nome: "Abrir o jogo" },
+  { id: "login", nome: "Logar na conta" },
+  { id: "cod1", nome: "Queimar o 1º código" },
+  { id: "cod2", nome: "Queimar o 2º código" },
+  { id: "cod3", nome: "Queimar o 3º código" },
+  { id: "meuemail", nome: "Trocar para o meu e-mail" },
+  { id: "codtroca", nome: "Gerar o código de troca" },
+  { id: "cliente", nome: "Entregar para o e-mail do cliente" },
+  { id: "concluir", nome: "Concluir" }
+];
+function zerarEtapas() { for (var i = 0; i < ETAPAS.length; i++) { ETAPAS[i].estado = "pendente"; ETAPAS[i].info = ""; ETAPAS[i].copiar = false; } mandarEtapas(); }
+function mandarEtapas() { try { if (app.progresso) app.progresso(ETAPAS); } catch (e) {} }
+function etapa(id, estado, info, copiar) {
+  for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i].id == id) {
+    ETAPAS[i].estado = estado;
+    if (info !== undefined) ETAPAS[i].info = String(info);
+    if (copiar !== undefined) ETAPAS[i].copiar = !!copiar;
+    if (estado == "fazendo") status(ETAPAS[i].nome + "...");
+    if (estado == "feito") hist("✅ " + ETAPAS[i].nome + (ETAPAS[i].info ? " — " + ETAPAS[i].info : ""));
+  }
+  mandarEtapas();
+}
+// marca como erro a etapa que estava em andamento (quando algo falha ou o bot para)
+function errarAtual(msg) { for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i].estado == "fazendo") { ETAPAS[i].estado = "erro"; if (msg) ETAPAS[i].info = msg; } mandarEtapas(); }
+
 // ---------------- Clone App ----------------
-// Cada clone tem só 1 Boom Beach por vez. Guardado por clone: nº do Boom Beach (conta os novos) e quantas vezes foi usado.
-var MAX_USOS = 3;
-function dadosClone(n) { return store.get("clone" + n, { numero: 0, usos: 0 }); }
-function salvarClone(n, d) { store.put("clone" + n, d); }
-// Chamar quando um suporte terminar com sucesso (conta 1 uso no Boom Beach atual daquele clone)
-function contarUso(n) { var d = dadosClone(n); d.usos++; salvarClone(n, d); hist("Clone " + n + " · Boom Beach nº " + d.numero + ": " + d.usos + " de " + MAX_USOS + " usos"); }
+// Cada clone tem só 1 Boom Beach por vez. Guardado por clone: quantas vezes o Boom Beach atual foi usado.
+// Um uso só conta quando você toca em "Concluído" no painel no fim do suporte.
+var MAX_USOS = 3, cloneAtual = 0;
+function usosClone(n) { var d = store.get("clone" + n, null); return d ? (d.usos || 0) : 0; }
+function salvarUsos(n, u) { store.put("clone" + n, { usos: u }); }
 function perguntar(texto, opcoes) { status("Esperando sua resposta no painel..."); return app.perguntar(texto, opcoes, pararAgora); }
 
 function abrirClone(n) {
@@ -177,38 +206,62 @@ function prepararBoomBeach() {
   var r = perguntar("Abrir em qual clone?" + (ultimo ? "\n(da última vez foi o Clone " + ultimo + "; para revezar, agora seria o Clone " + sugere + ")" : ""), ["Clone 1", "Clone 2"]);
   var n = /2/.test(r) ? 2 : 1;
   store.put("ultimoClone", n);
+  etapa("clone", "fazendo", "Clone " + n);
   if (!abrirClone(n)) return false;
   var bb = telaClone();
   if (bb === false) return false;
-  var d = dadosClone(n), novo;
+  etapa("clone", "feito", "Clone " + n);
+  etapa("boom", "fazendo");
+  var usos = usosClone(n), novo;
   if (!bb) { hist("Clone " + n + ": não tem Boom Beach, vou criar um novo"); novo = true; }
-  else if (d.usos >= MAX_USOS) { hist("Clone " + n + ": o Boom Beach nº " + d.numero + " já usou " + d.usos + " de " + MAX_USOS + ", vou criar um novo"); novo = true; }
+  else if (usos >= MAX_USOS) { hist("Clone " + n + ": o Boom Beach já foi usado " + usos + " de " + MAX_USOS + " vezes, vou criar um novo"); novo = true; }
   else {
-    var r2 = perguntar("Clone " + n + ": o Boom Beach atual" + (d.numero ? " (nº " + d.numero + ")" : "") + " já foi usado " + d.usos + " de " + MAX_USOS + " vezes.\nUsar o mesmo ou criar um novo?", ["O mesmo", "Novo"]);
+    var r2 = perguntar("Clone " + n + ": o Boom Beach já foi usado " + usos + " de " + MAX_USOS + " vezes.\nUsar o mesmo ou criar um novo?", ["O mesmo", "Novo"]);
     novo = /novo/i.test(r2);
   }
   if (novo) {
     if (bb && !excluirBoomBeach(bb)) return false;
     if (!clonarBoomBeach()) return false;
-    d = { numero: (d.numero || 0) + 1, usos: 0 }; salvarClone(n, d);
+    usos = 0; salvarUsos(n, 0);
     bb = telaClone();
     if (!bb) { hist("Clonei mas não achei o Boom Beach na tela"); return false; }
   }
-  hist("Clone " + n + " · Boom Beach nº " + d.numero + " (" + (novo ? "novo" : "o mesmo") + ", " + d.usos + " de " + MAX_USOS + " usos): abrindo o jogo");
-  store.put("atual", { clone: n, numero: d.numero });
+  etapa("boom", "feito", (novo ? "novo" : "o mesmo") + ", " + usos + " de " + MAX_USOS + " usos");
+  cloneAtual = n;
+  etapa("jogo", "fazendo");
   toca(bb.x, bb.y - 45);
   dorme(3000);
+  etapa("jogo", "feito");
   return true;
+}
+
+// No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
+function concluir() {
+  if (!cloneAtual) return;
+  etapa("concluir", "fazendo");
+  var r = perguntar("Clone " + cloneAtual + ": o suporte deu certo?\n\"Concluído\" conta 1 uso neste Boom Beach (agora " + usosClone(cloneAtual) + " de " + MAX_USOS + ").", ["Concluído", "Não deu certo (não conta)"]);
+  if (/^Conclu/i.test(r)) {
+    var u = usosClone(cloneAtual) + 1; salvarUsos(cloneAtual, u);
+    etapa("concluir", "feito", "uso " + u + " de " + MAX_USOS);
+  } else {
+    etapa("concluir", "erro", "não contou uso");
+    hist("Suporte não concluído · Clone " + cloneAtual + ": não contei uso (continua " + usosClone(cloneAtual) + " de " + MAX_USOS + ")");
+  }
 }
 
 // ---------------- loop ----------------
 function bot() {
   try {
     hist("===== Suporte Boom Beach iniciado (" + VERSAO_SCRIPT + ") =====");
-    if (prepararBoomBeach()) hist("Boom Beach aberto. Parei aqui: me ensine o próximo passo.");
+    cloneAtual = 0; zerarEtapas();
+    if (!prepararBoomBeach()) errarAtual("não deu (veja o histórico)");
+    else {
+      hist("Boom Beach aberto. (Os passos do suporte ainda vão entrar aqui.)");
+      concluir();
+    }
   } catch (e) {
-    if (String(e).indexOf("parado") < 0) hist("Erro: " + e);
-    else hist("Parado por você");
+    if (String(e).indexOf("parado") < 0) { hist("Erro: " + e); errarAtual("erro"); }
+    else { hist("Parado por você"); errarAtual("parado"); }
   } finally {
     rodando = false;
     status("Parado");

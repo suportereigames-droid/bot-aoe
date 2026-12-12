@@ -29,6 +29,7 @@ object Painel {
     // Pergunta do bot (aparece no painel; a resposta volta para o script)
     @Volatile var pergunta: String? = null     // JSON {id, texto, opcoes:[...], tipo:"botoes"|"texto"}
     @Volatile var resposta: Pair<String, String>? = null
+    @Volatile var progresso: String? = null    // JSON [{nome, estado: pendente|fazendo|feito|pulado|erro, info, copiar}]
     @Volatile var codigos: String = ""        // códigos colados no painel (os bots leem com app.codigosPainel())
     private val main = Handler(Looper.getMainLooper())
 
@@ -174,6 +175,22 @@ object Painel {
                 val r = try { Updater.atualizarBot(c, id) } catch (e: Exception) { "Erro: ${e.message}" }
                 enviar(out, 200, "text/plain; charset=utf-8", r.toByteArray())
             }
+            "/api/toque" -> {
+                // toque manual vindo do painel (fx, fy = posição de 0 a 1 na imagem da tela)
+                val fx = q["fx"]?.toDoubleOrNull(); val fy = q["fy"]?.toDoubleOrNull()
+                val acc = TapService.instance
+                val r = if (fx == null || fy == null) "posição inválida" else if (acc == null) "Acessibilidade do Bot desligada" else {
+                    val dm = android.util.DisplayMetrics()
+                    @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
+                    acc.tap((fx * dm.widthPixels).toFloat(), (fy * dm.heightPixels).toFloat()); "Toquei"
+                }
+                enviar(out, 200, "text/plain; charset=utf-8", r.toByteArray())
+            }
+            "/api/tecla" -> {
+                val acc = TapService.instance
+                val ok = when (q["k"]) { "voltar" -> acc?.voltar() == true; "inicio" -> acc?.inicio() == true; else -> false }
+                enviar(out, 200, "text/plain; charset=utf-8", (if (ok) "OK" else "Não deu").toByteArray())
+            }
             "/api/responder" -> {
                 val id = q["id"] ?: ""
                 if (pergunta?.contains("\"id\":\"$id\"") == true) { resposta = Pair(id, corpo.trim()); Log.i("Painel: resposta \"" + corpo.trim() + "\"") }
@@ -243,6 +260,7 @@ object Painel {
               .append(esc(try { Updater.versaoDe(c, b.id) } catch (_: Exception) { "?" })).append("\",\"tem\":").append(Updater.temBot(c, b.id)).append("}")
         }
         sb.append("],\"pergunta\":").append(pergunta ?: "null")
+        sb.append(",\"progresso\":").append(progresso ?: "null")
         sb.append(",\"log\":\"").append(esc(Log.text().lines().takeLast(80).joinToString("\n"))).append("\"}")
         return sb.toString()
     }
@@ -325,6 +343,9 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
   <div class="card"><b>Bots</b><div id="bots"></div>
    <button class="r" onclick="cmd('/api/parar')">■ Parar o bot</button>
    <div id="msg"></div></div>
+  <div class="card" id="cardprog" style="display:none;margin-top:14px"><b>Progresso do suporte</b>
+   <div style="background:#0c1114;border-radius:8px;height:14px;margin:8px 0;overflow:hidden"><div id="barra" style="background:#43a047;height:100%;width:0%"></div></div>
+   <div id="etapas"></div></div>
   <div class="card" id="cardcod" style="margin-top:14px;display:none"><b>Códigos (Suporte Boom Beach)</b><br><small>Cole os 3 códigos juntos; o bot separa.</small>
    <textarea id="cod" placeholder="Cole aqui os 3 códigos (ou anexe a imagem)"></textarea>
    <button onclick="enviarCod()">Enviar códigos</button>
@@ -332,7 +353,9 @@ textarea{width:100%;box-sizing:border-box;height:70px;border-radius:8px;border:0
  </div>
  <div>
   <div class="card"><b>Tela do aparelho</b> <button onclick="verTela()">Atualizar</button> <label><input type="checkbox" id="auto"> ao vivo</label>
-   <img id="tela" alt=""></div>
+   <label style="margin-left:8px"><input type="checkbox" id="ctrl" onchange="verTela()"> controlar (tocar na imagem toca no aparelho)</label>
+   <div id="teclas" style="display:none;margin:6px 0"><button onclick="cmd('/api/tecla?k=voltar')">◀ Voltar</button><button onclick="cmd('/api/tecla?k=inicio')">⌂ Início</button> <small>Dica: pare o bot antes de mexer, senão ele continua tocando junto.</small></div>
+   <img id="tela" alt="" onclick="tocarTela(event)"></div>
   <div class="card" id="cardhist" style="margin-top:14px;display:none"><b>Histórico do suporte</b><pre id="hist" style="height:200px"></pre></div>
   <div class="card" style="margin-top:14px"><b>Registro</b><pre id="log"></pre></div>
  </div>
@@ -354,7 +377,26 @@ function mostrarPergunta(p){const C=document.getElementById('cardperg');
  else for(const o of p.opcoes)h+='<button class="g" onclick="responder(this.dataset.o)" data-o="'+o.replace(/"/g,'&quot;')+'">'+o.replace(/</g,'&lt;')+'</button>';
  document.getElementById('perg').innerHTML=h}
 async function responder(r){if(!r)return;await fetch('/api/responder?id='+pergId,{method:'POST',body:r});msg('Resposta enviada: '+r);document.getElementById('cardperg').style.display='none'}
-function verTela(){document.getElementById('tela').src='/api/tela.jpg?t='+Date.now()}
+async function tocarTela(e){if(!document.getElementById('ctrl').checked)return;const r=e.target.getBoundingClientRect();
+ const fx=((e.clientX-r.left)/r.width).toFixed(4),fy=((e.clientY-r.top)/r.height).toFixed(4);
+ try{msg(await (await fetch('/api/toque?fx='+fx+'&fy='+fy)).text())}catch(x){msg('Sem conexão')}setTimeout(verTela,700)}
+// copiar: no endereço http da rede o navigator.clipboard não existe, então usa o jeito antigo
+function copiar(t){try{const x=document.createElement('textarea');x.value=t;document.body.appendChild(x);x.select();document.execCommand('copy');x.remove();msg('Copiado: '+t)}catch(e){msg('Não deu para copiar: '+t)}}
+let progAnt='';
+function mostrarProgresso(p){const C=document.getElementById('cardprog');
+ if(!p||!p.length){C.style.display='none';progAnt='';return}
+ C.style.display='block';const js=JSON.stringify(p);if(js==progAnt)return;progAnt=js;
+ const ic={pendente:'⬜',fazendo:'⏳',feito:'✅',pulado:'⏭️',erro:'❌'};
+ let feitos=0,total=0,h='';
+ for(const e of p){if(e.estado!='pulado'){total++;if(e.estado=='feito')feitos++}
+  const cor=e.estado=='fazendo'?'#f2c14e':(e.estado=='pendente'||e.estado=='pulado'?'#90a4ae':'#e0e0e0');
+  h+='<div style="padding:4px 0;color:'+cor+(e.estado=='fazendo'?';font-weight:bold':'')+'">'+(ic[e.estado]||'⬜')+' '+e.nome.replace(/</g,'&lt;');
+  if(e.info)h+=' — <span style="color:#81d4fa">'+String(e.info).replace(/</g,'&lt;')+'</span>';
+  if(e.info&&e.copiar)h+=' <button style="padding:3px 8px" onclick="copiar(this.dataset.t)" data-t="'+String(e.info).replace(/"/g,'&quot;')+'">📋 Copiar</button>';
+  h+='</div>'}
+ document.getElementById('barra').style.width=(total?Math.round(feitos*100/total):0)+'%';
+ document.getElementById('etapas').innerHTML='<small>'+feitos+' de '+total+' etapas</small>'+h}
+function verTela(){document.getElementById('teclas').style.display=document.getElementById('ctrl').checked?'block':'none';document.getElementById('tela').src='/api/tela.jpg?t='+Date.now()}
 async function atual(){
  try{const r=await fetch('/api/status');if(r.status==401){location.href='/';return}const d=await r.json();
   document.getElementById('ap').textContent=d.aparelho;
@@ -366,6 +408,7 @@ async function atual(){
    '<button class="y" onclick="msg(\'Atualizando…\');cmd(\'/api/atualizar?bot='+b.id+'\')">⬇ Atualizar</button></div>'}
   document.getElementById('bots').innerHTML=h;
   mostrarPergunta(d.pergunta);
+  mostrarProgresso(d.atual=='boom'?d.progresso:null);
   // os códigos só aparecem quando o bot escolhido é o do Suporte Boom Beach
   document.getElementById('cardcod').style.display=(d.atual=='boom')?'block':'none';
   document.getElementById('cardhist').style.display=(d.atual=='boom')?'block':'none';

@@ -124,6 +124,7 @@ class Native(private val rt: Runtime) {
         return id
     }
     fun perguntaResposta(id: String): String? { val r = Painel.resposta; return if (r != null && r.first == id) { Painel.pergunta = null; Painel.resposta = null; r.second } else null }
+    fun progresso(json: String) { Painel.progresso = json }
     fun perguntaFechar() { Painel.pergunta = null }
     /** Abre o app no outro usuário (ex.: o "Segundo app" / dual app da Xiaomi). Devolve "ok ..." ou "nao ..." com o que achou. */
     fun abrirClonado(p: String): String {

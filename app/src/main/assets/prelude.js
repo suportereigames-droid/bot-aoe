@@ -88,6 +88,7 @@ var app = {
       }
     } finally { try { __n.perguntaFechar(); } catch (e) {} }
   },
+  progresso: function (lista) { try { __n.progresso(JSON.stringify(lista)); } catch (e) {} },
   abrirClonado: function (p) { return __s(__n.abrirClonado(__s(p))); },
   inicio: function () { try { return !!__n.inicio(); } catch (e) { return false; } },
   historico: function (s) { __n.historico(__s(s)); },
