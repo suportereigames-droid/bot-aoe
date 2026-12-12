@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-19";
+var VERSAO_SCRIPT = "boom-20";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -432,17 +432,21 @@ function logar() {
       var v = achaTexto(L, /^VOLTAR$/i);
       if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
       if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
+      var todasOk = true;
       for (var i = 0; i < 6; i++) {
-        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(350);
-        escrever(cod.charAt(i), true); dorme(250);
+        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(300);
+        if (!escrever(cod.charAt(i), false)) todasOk = false;
+        dorme(200);
       }
-      dorme(800);
-      // confere se os 6 números apareceram nas caixinhas
-      var Ld = lerTela(), achados = "";
-      for (var q2 = 0; q2 < Ld.length; q2++) if (Math.abs(Ld[q2].y - (v.y + CAIXAS_DY)) < 30) achados += Ld[q2].t.replace(/\D/g, "");
-      if (achados.length < 6) {
-        hist("Login: as caixinhas do código não ficaram completas (li \"" + achados + "\")");
-        perguntar("Não consegui digitar o código. Digite " + cod + " nas caixinhas do tablet e depois toque em Pronto.", ["Pronto"]);
+      dorme(600);
+      // só pede ajuda se a digitação claramente falhou (confere as caixinhas só nesse caso)
+      if (!todasOk) {
+        var Ld = lerTela(), achados = "";
+        for (var q2 = 0; q2 < Ld.length; q2++) if (Math.abs(Ld[q2].y - (v.y + CAIXAS_DY)) < 30) achados += Ld[q2].t.replace(/\D/g, "");
+        if (achados.length < 6) {
+          hist("Login: as caixinhas do código não ficaram completas (li \"" + achados + "\")");
+          perguntar("Não consegui digitar o código. Digite " + cod + " nas caixinhas do tablet e depois toque em Pronto.", ["Pronto"]);
+        }
       }
       var r = esperarTexto(/^ENVIAR$/i, 5000);
       if (r) { toca(r.t.x, r.t.y); feito = "código digitado: ENVIAR"; }
