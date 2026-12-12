@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-18";
+var VERSAO_SCRIPT = "boom-19";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -460,14 +460,16 @@ function logar() {
       if (campo) toca(campo.x, campo.y);
       else { var en0 = achaTexto(L, /ENVIAR MENSAGEM/i); if (en0) toca(en0.x - 120, en0.y - 100); }
       dorme(1000);
-      escrever(email, false); dorme(1000);
-      // confere se o e-mail apareceu no campo; se não, pede para você digitar
-      var parte = email.split("@")[0].toLowerCase();
-      var Lc = lerTela(), apareceu = false;
-      for (var q = 0; q < Lc.length; q++) if (Lc[q].t.toLowerCase().replace(/\s/g, "").indexOf(parte) >= 0) apareceu = true;
-      if (!apareceu) {
-        hist("Login: não consegui escrever o e-mail no campo");
-        perguntar("Não consegui escrever o e-mail. Digite " + email + " no campo do tablet (na mão ou pelo \"controlar\" do painel) e depois toque em Pronto.", ["Pronto"]);
+      var ok = escrever(email, false); dorme(1000);
+      // só pede ajuda se o e-mail claramente NÃO entrou no campo (procura um pedaço bem distinto)
+      if (!ok) {
+        var chave = (email.split("@")[0].replace(/[^a-z0-9]/gi, "").toLowerCase()).slice(0, 6);
+        var Lc = lerTela(), apareceu = false;
+        for (var q = 0; q < Lc.length; q++) if (Lc[q].t.replace(/[^a-z0-9]/gi, "").toLowerCase().indexOf(chave) >= 0) apareceu = true;
+        if (!apareceu) {
+          hist("Login: não consegui escrever o e-mail no campo");
+          perguntar("Não consegui escrever o e-mail. Digite " + email + " no campo do tablet (na mão ou pelo \"controlar\" do painel) e depois toque em Pronto.", ["Pronto"]);
+        }
       }
       var r2 = esperarTexto(/ENVIAR MENSAGEM/i, 3000);
       if (!r2) { voltarAndroid(); dorme(1000); r2 = esperarTexto(/ENVIAR MENSAGEM/i, 4000); }   // fecha o teclado
