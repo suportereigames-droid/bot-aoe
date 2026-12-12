@@ -83,7 +83,26 @@ class Native(private val rt: Runtime) {
     fun codigosPainel(): String = Painel.codigos
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
-    fun marcarRodando(b: Boolean) { BotService.loopRodando = b; telaLigada(b) }
+    fun marcarRodando(b: Boolean) { BotService.loopRodando = b; telaLigada(b); if (b) desbloquear() }
+
+    /** Tira a tela de bloqueio de "deslizar" (sem senha). Com senha, não há como: só avisa. */
+    fun desbloquear() {
+        try {
+            val km = c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager
+            if (!km.isKeyguardLocked) return
+            if (km.isDeviceSecure) { Log.i("A tela está bloqueada com senha/PIN; não dá para desbloquear sozinho"); return }
+            val acc = TapService.instance ?: return
+            val dm = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(dm)
+            val x = dm.widthPixels / 2f
+            // desliza de baixo para cima para abrir
+            acc.swipe(x, dm.heightPixels * 0.85f, x, dm.heightPixels * 0.2f, 350)
+            Thread.sleep(600)
+            if ((c.getSystemService(Context.KEYGUARD_SERVICE) as android.app.KeyguardManager).isKeyguardLocked)
+                acc.swipe(x, dm.heightPixels * 0.9f, x, dm.heightPixels * 0.1f, 400)
+            Log.i("Tela de bloqueio: deslizei para abrir")
+        } catch (e: Exception) { Log.i("Não consegui tirar a tela de bloqueio: $e") }
+    }
 
     /** Enquanto o bot roda: liga a tela do celular se estiver apagada (ex.: usando o DeX) e não deixa apagar.
      *  (Se o celular tiver senha/bloqueio, o Android mostra a tela de bloqueio: aí precisa desbloquear.) */
