@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-13";
+var VERSAO_SCRIPT = "boom-14";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -77,6 +77,13 @@ function textos(img) {
     }
   } catch (e) { log("Erro lendo os textos: " + e); }
   return o;
+}
+// Toca numa palavra dentro de uma linha (o leitor junta botões lado a lado, ex.: "Cancelar Excluir")
+function tocaPalavra(o, palavra) {
+  var i = o.t.toLowerCase().indexOf(palavra.toLowerCase());
+  if (i < 0 || o.t.length == 0) { toca(o.x, o.y); return; }
+  var meio = (i + palavra.length / 2) / o.t.length;
+  toca(o.l + (o.r - o.l) * meio, o.y);
 }
 function achaTexto(L, re) { for (var i = 0; i < L.length; i++) if (re.test(L[i].t)) return L[i]; return null; }
 function achaImg(img, nome, reg, conf) {
@@ -225,7 +232,14 @@ function excluirBoomBeach(bb) {
     }
     if (tocouMenu) {
       if (achaTexto(L, /^Clone App$/i) && !achaTexto(L, /Boom Beach/i)) { hist("Boom Beach excluído ✔"); return true; }
-      // janela de confirmação: toca no botão de confirmar (o mais embaixo)
+      // janela "Aviso: Isso excluirá todos os dados...": toca no Excluir vermelho (pode vir junto com o Cancelar na mesma linha)
+      if (achaTexto(L, /Isso exclui/i) || achaTexto(L, /^Aviso$/i)) {
+        var bt = null;
+        for (var k = 0; k < L.length; k++) if (/\bExcluir\b/i.test(L[k].t) && !/exclui(r|rá)\s+todos/i.test(L[k].t) && (!bt || L[k].y > bt.y)) bt = L[k];
+        if (bt) { hist("Confirmando: Excluir (" + bt.t + ")"); tocaPalavra(bt, "Excluir"); dorme(2000); continue; }
+        log("Janela de aviso sem o botão Excluir. Textos: " + L.slice(0, 12).map(function (o) { return o.t; }).join(" | "));
+      }
+      // outra janela de confirmação: toca no botão de confirmar (o mais embaixo)
       var conf = null;
       for (var i = 0; i < L.length; i++) if (/^\W*(excluir|ok|confirmar|sim|apagar|deletar|remover|delete)\W*$/i.test(L[i].t) && (!conf || L[i].y > conf.y)) conf = L[i];
       if (conf) { hist("Confirmando: " + conf.t); toca(conf.x, conf.y); dorme(1500); continue; }
