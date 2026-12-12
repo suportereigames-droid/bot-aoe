@@ -69,10 +69,13 @@ class MainActivity : Activity() {
             val baixar = botao("⬇ Baixar / atualizar") { emSegundoPlano { Updater.atualizarBot(this, b.id) } }
             val play = botao("▶ Play", "#2E7D32") {
                 if (!Updater.temBot(this, b.id)) { msg("Baixe o bot ${b.nome} primeiro"); return@botao }
-                val trocou = Updater.botAtual(this) != b.id
-                Updater.escolher(this, b.id)
-                if (trocou && BotService.instance?.runtime?.ativo == true) BotService.instance?.pararBot()
-                iniciar()
+                // Pergunta se já começa a jogar ou se só abre a bolinha/menu
+                android.app.AlertDialog.Builder(this)
+                    .setTitle(b.nome)
+                    .setMessage("Quer que o bot já comece agora?\n\n• Iniciar já: abre o jogo e começa sozinho.\n• Só o menu: aparece só a bolinha; você inicia por ela.")
+                    .setPositiveButton("▶ Iniciar já") { _, _ -> playBot(b.id, true) }
+                    .setNegativeButton("Só o menu") { _, _ -> playBot(b.id, false) }
+                    .show()
             }
             baixar.layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply { topMargin = dp(6); rightMargin = dp(6) }
             play.layoutParams = LinearLayout.LayoutParams(0, dp(50), 1f).apply { topMargin = dp(6) }
@@ -142,6 +145,14 @@ class MainActivity : Activity() {
     private fun msg(m: String) { runOnUiThread { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); Log.i(m); atualizarTela() } }
     private fun emSegundoPlano(f: () -> String) {
         Thread { try { msg(f()) } catch (e: Exception) { msg("Erro: ${e.message}") } }.start()
+    }
+
+    private fun playBot(id: String, ja: Boolean) {
+        val trocou = Updater.botAtual(this) != id
+        Updater.escolher(this, id)
+        if (trocou && BotService.instance?.runtime?.ativo == true) BotService.instance?.pararBot()
+        BotService.autoIniciar = ja      // o script lê isso ao abrir (app.autoIniciar) e já começa
+        iniciar()
     }
 
     private fun iniciar() {

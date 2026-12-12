@@ -25,6 +25,7 @@ class BotService : Service() {
     companion object {
         @Volatile var instance: BotService? = null
         @Volatile var loopRodando = false   // o script avisa quando o bot está rodando (bolinha verde)
+        @Volatile var trava: android.os.PowerManager.WakeLock? = null   // mantém a tela do celular ligada enquanto o bot roda
         @Volatile var autoIniciar = false   // depois de atualizar: o script novo já liga o bot sozinho
         const val CANAL = "bot"
     }
@@ -95,7 +96,11 @@ class BotService : Service() {
         Handler(Looper.getMainLooper()).post { try { android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_LONG).show() } catch (_: Exception) {} }
     }
 
-    fun pararBot() { runtime?.stop(); runtime = null }
+    fun pararBot() {
+        runtime?.stop(); runtime = null
+        try { trava?.let { if (it.isHeld) it.release() } } catch (_: Exception) {}
+        trava = null
+    }
 
     /** Depois de atualizar o script: para o antigo e abre o novo. Se o bot estava rodando, o novo já liga sozinho. */
     fun reiniciarDepoisDeAtualizar(): String {

@@ -4,7 +4,7 @@
 //  Coordenadas no código = coordenadas do print (2340x1080).
 //  A busca de imagens roda em meia resolução (1170x540) para ser rápida.
 // ============================================================
-var VERSAO_SCRIPT = "hayday-36";
+var VERSAO_SCRIPT = "hayday-37";
 console.log("Bot Hay Day: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_JOGO = "com.supercell.hayday";
 var NOME_FAZENDA = "GG";
@@ -599,9 +599,14 @@ function fazerAlgo() {
     }
     if (acha(img, "edif")) {
       // A padaria (2º item da loja) fica colorida quando já pode comprar; cinza = ainda é a vez da fábrica de ração
-      var corPadaria = contaCor(img, 440, 190, 620, 370);
+      // Compara o colorido da padaria (2º item) com o da fábrica (1º): cinza = bloqueada.
+      // (com a tela escurecida o fundo também conta cor, por isso compara um com o outro)
+      var corPadaria = contaCor(img, 440, 190, 620, 370), corFabrica = Math.max(1, contaCor(img, 160, 190, 340, 370));
+      var razao = corPadaria / corFabrica;
+      var padariaLiberada = razao >= 0.6 || (EST.fabrica && razao >= 0.5);
+      log("Loja: padaria " + corPadaria + " / fábrica " + corFabrica + (padariaLiberada ? " → padaria" : " → fábrica de ração"));
       img.recycle(); img = null;
-      if (corPadaria < 250) { colocarConstrucao([250, 280], [1160, 620], "Fábrica de ração"); EST.fabrica = true; }
+      if (!padariaLiberada) { colocarConstrucao([250, 280], [1160, 620], "Fábrica de ração"); EST.fabrica = true; }
       else { colocarConstrucao([530, 280], [1660, 600], "Padaria"); EST.padaria = true; }
       salvarEst();
       return true;

@@ -78,7 +78,26 @@ class Native(private val rt: Runtime) {
     fun escrever(t: String): Boolean = acc().escrever(t)
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
-    fun marcarRodando(b: Boolean) { BotService.loopRodando = b }
+    fun marcarRodando(b: Boolean) { BotService.loopRodando = b; telaLigada(b) }
+
+    /** Enquanto o bot roda: liga a tela do celular se estiver apagada (ex.: usando o DeX) e não deixa apagar.
+     *  (Se o celular tiver senha/bloqueio, o Android mostra a tela de bloqueio: aí precisa desbloquear.) */
+    @Suppress("DEPRECATION")
+    fun telaLigada(on: Boolean) {
+        try {
+            if (on) {
+                if (BotService.trava?.isHeld == true) return
+                val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                val w = pm.newWakeLock(android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or
+                        android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP or android.os.PowerManager.ON_AFTER_RELEASE, "botaoe:tela")
+                w.acquire(6 * 60 * 60 * 1000L)
+                BotService.trava = w
+            } else {
+                BotService.trava?.let { if (it.isHeld) it.release() }
+                BotService.trava = null
+            }
+        } catch (e: Exception) { Log.i("Não consegui manter a tela ligada: $e") }
+    }
     fun autoIniciar(): Boolean { val a = BotService.autoIniciar; BotService.autoIniciar = false; return a }
     fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
     private fun dm() = android.util.DisplayMetrics().also {
