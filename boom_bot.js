@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-25";
+var VERSAO_SCRIPT = "boom-26";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -444,11 +444,8 @@ function logar() {
         if (!escrever(cod.charAt(i), false)) todasOk = false;
         dorme(200);
       }
-      dorme(400);
-      // fecha o teclado tocando numa área vazia do painel (acima das caixinhas), sem usar o "voltar"
-      var topo = achaTexto(L, /Insira o c.digo/i) || achaTexto(L, /instru..es de acesso/i);
-      if (topo) toca(topo.x, topo.y); else toca(v.x + CAIXAS_DX[2], v.y + CAIXAS_DY - 170);
-      dorme(900);
+      // depois do último número o teclado fecha sozinho; espera ele sair
+      dorme(1200);
       // só pede ajuda se a digitação claramente falhou (confere as caixinhas só nesse caso)
       if (!todasOk) {
         var Ld = lerTela(), achados = "";
