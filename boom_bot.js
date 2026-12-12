@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-7";
+var VERSAO_SCRIPT = "boom-8";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -111,7 +111,7 @@ function escolherNaJanela(n) {
     var img = tela(), L = textos(img), ops = [], abriu = false;
     try {
       abriu = achaTexto(L, /^Clone App$/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
-      var tit = achaTexto(L, /^Selecionar app/i);
+      var tit = achaTexto(L, /Selecionar app/i);
       if (tit) {
         var cancelar = achaTexto(L, /^Cancelar$/i);
         for (var j = 0; j < L.length; j++)
@@ -157,9 +157,13 @@ function telaClone() {
   for (var i = 0; i < 20; i++) {
     var img = tela(), L = textos(img);
     // é a tela do Clone App se tem o título e o + azul (a tela inicial do Android também tem "Clone App" escrito)
-    var ok = achaTexto(L, /^Clone App$/i) && !achaTexto(L, /^Escolher APP/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
+    var ok = achaTexto(L, /^Clone App$/i) && !achaTexto(L, /Escolher APP/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
     img.recycle();
-    if (ok) return achaTexto(L, /^Boom Beach/i) || null;
+    if (ok) {
+      var bb = achaTexto(L, /Boom Beach/i);
+      if (!bb) log("(tela do Clone App sem Boom Beach. Textos: " + L.slice(0, 15).map(function (o) { return o.t; }).join(" | ") + ")");
+      return bb || null;
+    }
     dorme(800);
   }
   hist("O Clone App não apareceu na tela.");
@@ -177,7 +181,7 @@ function excluirBoomBeach(bb) {
     var menu = achaTexto(L, /Modificar nome/i) || achaTexto(L, /Relat.rio de erro/i);
     if (menu) { var ex = achaTexto(L, /^Excluir$/i); if (ex) { toca(ex.x, ex.y); tocouMenu = true; dorme(1200); continue; } }
     if (tocouMenu) {
-      if (achaTexto(L, /^Clone App$/i) && !achaTexto(L, /^Boom Beach/i)) { hist("Boom Beach excluído ✔"); return true; }
+      if (achaTexto(L, /^Clone App$/i) && !achaTexto(L, /Boom Beach/i)) { hist("Boom Beach excluído ✔"); return true; }
       // janela de confirmação: toca no botão de confirmar (o mais embaixo)
       var conf = null;
       for (var i = 0; i < L.length; i++) if (/^(excluir|ok|confirmar|sim|apagar|deletar|remover)$/i.test(L[i].t) && (!conf || L[i].y > conf.y)) conf = L[i];
@@ -196,10 +200,10 @@ function clonarBoomBeach() {
   while (rodando && Date.now() < fim) {
     var img = tela(), L = textos(img), feito = false;
     try {
-      if (achaTexto(L, /^Modificar nome/i)) {
+      if (achaTexto(L, /Modificar nome/i)) {
         var c = achaTexto(L, /^Clonar$/i);
         if (c) { hist("Tocando em Clonar"); toca(c.x, c.y); clonou = true; feito = true; dorme(3000); }
-      } else if (achaTexto(L, /^Escolher APP/i)) {
+      } else if (achaTexto(L, /Escolher APP/i)) {
         var bb = achaTexto(L, /^Boom Beach$/i);
         if (bb && bb.y < MH - 35) {
           var g = achaImg(img, "verde", [bb.r, bb.y - 30, MW - bb.r, 60], 0.75);   // o + verde fica na mesma linha
@@ -208,12 +212,12 @@ function clonarBoomBeach() {
           feito = true; dorme(2500);
         } else {
           if (rolagens++ >= 25) { hist("Não achei o Boom Beach na lista de apps"); return false; }
-          var tit = achaTexto(L, /^Escolher APP/i), x = (tit.x + 200) * SX;
+          var tit = achaTexto(L, /Escolher APP/i), x = (tit.x + 200) * SX;
           swipe(x, 700 * SY, x, 380 * SY, 450);   // rola a lista
           feito = true; dorme(900);
         }
       } else if (achaTexto(L, /^Clone App$/i)) {
-        if (achaTexto(L, /^Boom Beach/i)) { if (clonou) { hist("Boom Beach clonado ✔"); return true; } }
+        if (achaTexto(L, /Boom Beach/i)) { if (clonou) { hist("Boom Beach clonado ✔"); return true; } }
         else {
           var p = achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
           if (p) { hist("Tocando no + para clonar"); toca(p[0], p[1]); feito = true; dorme(2000); }
