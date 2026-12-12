@@ -46,6 +46,7 @@ class BotService : Service() {
         super.onCreate()
         instance = this
         org.opencv.android.OpenCVLoader.initLocal()
+        Painel.iniciar(this)   // painel no navegador (Wi-Fi de casa)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CANAL, "Bot rodando", NotificationManager.IMPORTANCE_LOW))
     }

@@ -58,6 +58,13 @@ class MainActivity : Activity() {
         col.addView(versoes)
         status = TextView(this).apply { textSize = 14f; setTextColor(Color.WHITE); gravity = Gravity.CENTER; setPadding(0, dp(10), 0, 0) }
         col.addView(status)
+        // Endereço do painel para abrir no computador (mesmo Wi-Fi)
+        col.addView(TextView(this).apply {
+            textSize = 13f; setTextColor(Color.parseColor("#81D4FA")); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, 0)
+            text = "Painel no computador (mesmo Wi-Fi):\n" + Painel.endereco() + "   ·   senha " + Painel.senha(this@MainActivity) +
+                "\n(funciona depois de dar Play uma vez)"
+            setTextIsSelectable(true)
+        })
 
         // ---- Bots: escolhe qual bot baixar e qual dar o play ----
         col.addView(titulo("Bots"))
