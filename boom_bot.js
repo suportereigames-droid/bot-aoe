@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-5";
+var VERSAO_SCRIPT = "boom-6";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -93,33 +93,46 @@ function usosClone(n) { var d = store.get("clone" + n, null); return d ? (d.usos
 function salvarUsos(n, u) { store.put("clone" + n, { usos: u }); }
 function perguntar(texto, opcoes) { status("Esperando sua resposta no painel..."); return app.perguntar(texto, opcoes, pararAgora); }
 
+// A Xiaomi pergunta "Selecionar app" (Clone App normal à esquerda, o do segundo app com a bolinha amarela à direita).
+// Devolve true se a janela apareceu e tocou no certo.
+function escolherNaJanela(n) {
+  for (var i = 0; i < 8; i++) {
+    var img = tela(), L = textos(img);
+    var abriu = achaTexto(L, /^Clone App$/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
+    img.recycle();
+    var tit = achaTexto(L, /^Selecionar app/i);
+    if (tit) {
+      var cancelar = achaTexto(L, /^Cancelar$/i), ops = [];
+      for (var j = 0; j < L.length; j++)
+        if (/^Clone App$/i.test(L[j].t) && L[j].y > tit.y && (!cancelar || L[j].y < cancelar.y)) ops.push(L[j]);
+      ops.sort(function (p, q) { return p.x - q.x; });
+      if (ops.length >= 2) {
+        var o = ops[n == 2 ? ops.length - 1 : 0];
+        hist("Janela \"Selecionar app\": escolhi o " + (n == 2 ? "da direita (bolinha amarela)" : "da esquerda (normal)"));
+        toca(o.x, o.y - 45);   // toca no ícone (acima do nome)
+        dorme(2500);
+        return true;
+      }
+    }
+    if (abriu) return false;   // já abriu direto, sem a janela
+    dorme(500);
+  }
+  return false;
+}
+
 function abrirClone(n) {
   status("Abrindo o Clone " + n + "...");
-  if (n == 1) { hist("Abrindo o Clone 1 (Clone App normal)"); app.launch(PACOTE_CLONE); dorme(2500); return true; }
-  hist("Abrindo o Clone 2 (Clone App do segundo app da Xiaomi)");
+  hist("Abrindo o Clone " + n + (n == 1 ? " (Clone App normal)" : " (Clone App do segundo app da Xiaomi)"));
+  app.launch(PACOTE_CLONE);
+  dorme(1200);
+  if (escolherNaJanela(n)) return true;
+  if (n == 1) return true;
+  // Clone 2 sem a janela: tenta abrir direto no segundo app
   var r = app.abrirClonado ? app.abrirClonado(PACOTE_CLONE) : "nao (app antigo)";
-  log("(abrir clone 2: " + r + ")");
+  log("(abrir clone 2 direto: " + r + ")");
   if (r.indexOf("ok") == 0) { dorme(2500); return true; }
-  // Não deu direto: vai para a tela inicial e toca no ícone "Clone App" que tem a bolinha amarela
-  app.inicio(); dorme(1500);
-  var img = tela(), L = textos(img), melhor = null, melhorAm = 0;
-  try {
-    for (var i = 0; i < L.length; i++) {
-      if (!/^Clone App$/i.test(L[i].t)) continue;
-      var o = L[i], am = 0;
-      // a bolinha amarela fica no canto de baixo à esquerda do ícone (acima do nome)
-      for (var y = Math.round(o.y - 60); y < o.y - 10; y += 2) for (var x = Math.round(o.x - 45); x < o.x; x += 2) {
-        if (x < 0 || y < 0) continue;
-        var c = images.pixel(img, x, y), R = colors.red(c), G = colors.green(c), B = colors.blue(c);
-        if (R > 210 && G > 140 && G < 215 && B < 90) am++;
-      }
-      log("  ícone Clone App em " + Math.round(o.x) + "," + Math.round(o.y) + ": " + am + " pontos amarelos");
-      if (am > melhorAm) { melhorAm = am; melhor = o; }
-    }
-  } finally { img.recycle(); }
-  if (!melhor || melhorAm < 5) { hist("Não achei o ícone do Clone 2 na tela inicial. Deixe ele na primeira página da tela inicial."); return false; }
-  toca(melhor.x, melhor.y - 40); dorme(3000);
-  return true;
+  hist("Não consegui abrir o Clone 2 (não apareceu a janela \"Selecionar app\").");
+  return false;
 }
 
 // Espera a tela inicial do Clone App. Devolve o nome "Boom Beach" (com posição) ou null se não tiver; false se não abriu.
