@@ -76,6 +76,7 @@ class Native(private val rt: Runtime) {
     fun moverPara(x: Double, y: Double, ms: Double): Boolean = acc().moverPara(x.toFloat(), y.toFloat(), ms.toLong())
     fun soltar(): Boolean = acc().soltar()
     fun escrever(t: String): Boolean = acc().escrever(t)
+    fun voltar(): Boolean = acc().voltar()
     fun swipe(x1: Double, y1: Double, x2: Double, y2: Double, ms: Double) { acc().swipe(x1.toFloat(), y1.toFloat(), x2.toFloat(), y2.toFloat(), ms.toLong()) }
     fun accOn(): Boolean = TapService.instance != null
     fun marcarRodando(b: Boolean) { BotService.loopRodando = b; telaLigada(b) }

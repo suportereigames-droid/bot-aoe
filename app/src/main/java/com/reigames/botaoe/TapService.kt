@@ -19,6 +19,8 @@ class TapService : AccessibilityService() {
     override fun onDestroy() { instance = null; super.onDestroy() }
     override fun onInterrupt() {}
     // App que está de verdade na frente (a janela ativa). Os pop-ups do bot não pegam foco, então não contam.
+    /** Botão "voltar" do Android (fecha painéis do jogo que não têm X nem setinha). */
+    fun voltar(): Boolean = try { performGlobalAction(GLOBAL_ACTION_BACK) } catch (_: Exception) { false }
     fun pacoteAtivo(): String = try { rootInActiveWindow?.packageName?.toString() } catch (_: Exception) { null } ?: lastPackage
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event?.packageName?.let { lastPackage = it.toString() }

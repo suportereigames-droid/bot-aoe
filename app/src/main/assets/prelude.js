@@ -152,4 +152,5 @@ var gmlkit = {
   ocrText: function (img) { return paddle.ocrText(img).join(" "); },
   ocr: function (img) { return { text: paddle.ocrText(img).join(" ") }; }
 };
-// recompilar
+// Botão "voltar" do Android (app novo). No app antigo não faz nada e devolve false.
+function voltarAndroid() { try { return !!__n.voltar(); } catch (e) { return false; } }
