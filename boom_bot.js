@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-16";
+var VERSAO_SCRIPT = "boom-18";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -49,7 +49,6 @@ function checarPend() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(r)) { log("Isso não parece um e-mail: " + r); abrirPend("email", p.texto); return; }
     RESP.email = r; hist("E-mail recebido: " + r);
     try { for (var i = 0; i < ETAPAS.length; i++) if (ETAPAS[i].id == "login") { ETAPAS[i].info = r; mandarEtapas(); } } catch (e) {}
-    abrirPend("codigo", "Código de verificação (6 números) que vai chegar em " + r + ":\n(responda quando chegar; o bot continua trabalhando)");
   } else if (p.tipo == "codigo") {
     var c = r.replace(/\D/g, "");
     if (c.length != 6) { log("O código precisa ter 6 números (veio " + c.length + ")"); abrirPend("codigo", p.texto); return; }
@@ -59,7 +58,7 @@ function checarPend() {
 // espera a resposta adiantada chegar (enquanto isso, a pergunta fica no painel)
 function esperarResp(campo) {
   status("Esperando o " + (campo == "email" ? "e-mail" : "código") + " no painel...");
-  while (rodando && !RESP[campo]) dorme(400);
+  while (rodando && !RESP[campo]) dorme(250);
   return RESP[campo];
 }
 
@@ -113,6 +112,7 @@ var ETAPAS = [
   { id: "jogo", nome: "Abrir o jogo" },
   { id: "inicio", nome: "Começo do jogo (idade, avisos, nome)" },
   { id: "login", nome: "Logar na conta" },
+  { id: "protecao", nome: "Ver códigos restantes e número" },
   { id: "cod1", nome: "Queimar o 1º código" },
   { id: "cod2", nome: "Queimar o 2º código" },
   { id: "cod3", nome: "Queimar o 3º código" },
@@ -402,7 +402,7 @@ function comecoDoJogo() {
       return false;
     }
     if (Date.now() - ultimoAviso > 15000 && Date.now() - ultimaAcao > 10000) { ultimoAviso = Date.now(); log("(esperando... textos: " + L.slice(0, 8).map(function (o) { return o.t; }).join(" | ") + ")"); }
-    dorme(700);
+    dorme(350);
   }
   return false;
 }
@@ -416,7 +416,7 @@ var CAIXAS_DX = [-63, 8, 79, 157, 228, 299], CAIXAS_DY = -93;
 function lerTela() { var img = tela(), L = textos(img); img.recycle(); return L; }
 function esperarTexto(re, ms) {
   var fim = Date.now() + (ms || 15000);
-  while (Date.now() < fim) { var L = lerTela(), t = achaTexto(L, re); if (t) return { t: t, L: L }; dorme(600); }
+  while (Date.now() < fim) { var L = lerTela(), t = achaTexto(L, re); if (t) return { t: t, L: L }; dorme(300); }
   return null;
 }
 function logar() {
@@ -426,7 +426,7 @@ function logar() {
     var L = lerTela(), t, feito = "";
     if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
       // código: pede no painel e digita uma caixinha por vez
-      if (!RESP.codigo && PEND && PEND.tipo != "codigo") abrirPend("codigo", "Código de verificação (6 números) que chegou em " + email + ":");
+      if (!RESP.codigo) abrirPend("codigo", "Chegou na tela do código. Digite o código de 6 números que chegou em " + email + ":");
       var cod = esperarResp("codigo");
       if (!cod) return false;
       var v = achaTexto(L, /^VOLTAR$/i);
@@ -487,10 +487,70 @@ function logar() {
     if (feito) { log("Login: " + feito); continue; }
     var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
     if (tx != ultimo) { ultimo = tx; log("(login: esperando... textos: " + tx + ")"); }
-    dorme(800);
+    dorme(350);
   }
   if (rodando) hist("Login: demorou demais (10 min). Parei.");
   return false;
+}
+
+// ---------------- depois do login: confirmar, abrir proteção, ler códigos restantes ----------------
+var GEAR_JOGO = [58, 176];       // engrenagem do jogo (abaixo do perfil)
+var GEAR_PAINEL = [925, 73];     // engrenagem do painel do Supercell ID (canto de cima à esquerda)
+// Lê "Códigos de recuperação restantes: N" e "Número: +1332777****"
+function lerProtecao(L) {
+  var rest = null, num = null;
+  for (var i = 0; i < L.length; i++) {
+    var t = L[i].t;
+    var m = t.match(/restantes?\s*:?\s*(\d+)/i); if (m) rest = parseInt(m[1]);
+    var n = t.match(/N.mero\s*:?\s*([+\d*]{4,})/i); if (n) num = n[1];
+  }
+  return { rest: rest, num: num };
+}
+function proteçao() {
+  etapa("protecao", "fazendo");
+  var fim = Date.now() + 120000, ultimo = "";
+  var confirmou = false, balao2 = false, abriuPainel = false, abriuGear = false;
+  while (rodando && Date.now() < fim) {
+    var img = tela(), L = textos(img), balao = false, feito = "";
+    try { balao = eBalao(img, L); } finally { img.recycle(); }
+    var t;
+    // já estamos na tela de proteção?
+    if (achaTexto(L, /Prote..o da conta/i) || achaTexto(L, /recupera..o restantes/i) || achaTexto(L, /restantes?\s*:?\s*\d/i)) {
+      var p = lerProtecao(L);
+      if (p.rest === null) {   // rola para baixo dentro do painel do ID (lado direito)
+        swipe(1100 * SX, 650 * SY, 1100 * SX, 300 * SY, 450); dorme(900); continue;
+      }
+      hist("Proteção: códigos restantes = " + p.rest + (p.num ? ", número " + p.num : ""));
+      etapa("protecao", "feito", p.rest + " código(s)" + (p.num ? " · " + p.num : ""));
+      store.put("protecao", p);
+      return p;
+    }
+    if ((t = achaTexto(L, /SIM,?\s*INICIAR/i)) && !confirmou) {
+      toca(t.x, t.y); confirmou = true; feito = "SIM, INICIAR SESSÃO"; dorme(3000);
+    } else if (balao) {
+      toca(1100, 150); feito = "balão: toquei na tela"; dorme(1100);
+    } else if (!abriuGear && achaTexto(L, /Alternar conta/i)) {
+      abriuGear = true; feito = "já no painel de configurações do ID";   // só esperar a rolagem acima
+      swipe(1100 * SX, 650 * SY, 1100 * SX, 300 * SY, 450); dorme(900);
+    } else if (!abriuPainel && achaTexto(L, /MEUS JOGOS/i)) {
+      // painel do ID aberto: toca na engrenagem dele
+      abriuPainel = true; toca(GEAR_PAINEL[0], GEAR_PAINEL[1]); feito = "engrenagem do painel do ID"; dorme(2000);
+    } else if (achaTexto(L, /Supercell ID/i) && (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i))) {
+      // Configurações do jogo: o Supercell ID agora está "Sim" (verde) → abre o painel do ID
+      var sid = achaTexto(L, /^Supercell ID$/i), sim = null;
+      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?Sim$/i.test(L[j].t) && sid && L[j].y > sid.y && L[j].y < sid.y + 60) sim = L[j];
+      if (sim) { toca(sim.x, sim.y); feito = "Supercell ID (Sim)"; } else if (sid) { toca(sid.x, sid.y + 40); feito = "abaixo de Supercell ID"; }
+      dorme(2500);
+    } else {
+      toca(GEAR_JOGO[0], GEAR_JOGO[1]); feito = "engrenagem do jogo"; dorme(2000);
+    }
+    if (feito) { log("Proteção: " + feito); continue; }
+    var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
+    if (tx != ultimo) { ultimo = tx; log("(proteção: esperando... " + tx + ")"); }
+    dorme(350);
+  }
+  if (rodando) hist("Proteção: demorou demais. Parei.");
+  return null;
 }
 
 // No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
@@ -517,7 +577,16 @@ function bot() {
     else {
       if (!comecoDoJogo()) errarAtual("não deu (veja o histórico)");
       else if (!logar()) errarAtual("não deu (veja o histórico)");
-      else hist("Código enviado. Parei aqui: me ensine o próximo passo.");
+      else {
+        var p = proteçao();
+        if (!p) errarAtual("não deu (veja o histórico)");
+        else {
+          var q = (p.num ? ", número " + p.num : "");
+          var r = perguntar("Logado! Códigos de recuperação restantes: " + p.rest + q + ".\nQueimar os 3 códigos?", ["Sim, queimar os 3", "Não"]);
+          hist("Você escolheu: " + r);
+          hist("Parei aqui: me ensine o que fazer no \"" + r + "\".");
+        }
+      }
       concluir();
     }
   } catch (e) {
