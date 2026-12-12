@@ -76,24 +76,51 @@ object Updater {
         return "Bot ${b.nome} baixado/atualizado (versão ${arqVer(c, id).readText().trim()})." + reinicia
     }
 
+    /** Baixa seguindo os redirecionamentos (o GitHub manda para outro site), com User-Agent de navegador. */
+    private fun baixar(link: String, dest: File) {
+        var url = link
+        for (i in 0 until 6) {
+            val con = URL(url).openConnection() as HttpURLConnection
+            con.instanceFollowRedirects = false
+            con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) BotAoE")
+            con.setRequestProperty("Accept", "application/octet-stream, */*")
+            con.connectTimeout = 20000; con.readTimeout = 60000
+            val code = con.responseCode
+            if (code in 300..399) { url = con.getHeaderField("Location") ?: throw Exception("redirecionamento sem destino"); con.disconnect(); continue }
+            if (code != 200) { con.disconnect(); throw Exception("erro $code em " + URL(url).host) }
+            con.inputStream.use { inp -> dest.outputStream().use { inp.copyTo(it) } }
+            if (dest.length() < 100_000) throw Exception("arquivo pequeno demais (" + dest.length() + " bytes)")
+            return
+        }
+        throw Exception("redirecionamentos demais")
+    }
+
     /** Procura APK novo. Se tiver, baixa e abre o instalador. */
     fun atualizarApp(c: Context): String {
-        // Descobre a versão mais nova pelo redirecionamento da página "latest" do GitHub
-        // (não usa a API, que tem limite de 60 consultas por hora e dava erro 403)
-        val r = URL("https://github.com/$REPO/releases/latest").openConnection() as HttpURLConnection
-        r.instanceFollowRedirects = false
-        r.setRequestProperty("User-Agent", "BotAoE")
-        r.connectTimeout = 15000; r.readTimeout = 30000
-        val destino = r.getHeaderField("Location") ?: throw Exception("não consegui ver a versão nova (erro ${r.responseCode})")
-        r.disconnect()
-        val tag = destino.substringAfterLast("/")           // ex.: v12
-        val num = tag.trimStart('v').toIntOrNull() ?: 0
-        if (num <= BuildConfig.VERSION_CODE) return "O app já está na versão mais nova (${BuildConfig.VERSION_NAME})"
-        val link = "https://github.com/$REPO/releases/download/$tag/app-release.apk"
+        // Baixa direto o APK da última versão (link "latest/download" do GitHub: não usa a API, que tem limite e dá 403)
+        // e só instala se a versão do APK baixado for mais nova que a instalada.
         val dest = File(c.cacheDir, "BotAoE.apk")
-        val con = URL(link).openConnection() as HttpURLConnection
-        con.instanceFollowRedirects = true
-        con.inputStream.use { inp -> dest.outputStream().use { inp.copyTo(it) } }
+        val links = listOf(
+            "https://github.com/$REPO/releases/latest/download/app-release.apk",
+            null   // segunda tentativa: descobre a versão pela API e baixa pelo nome
+        )
+        var erro = ""
+        var baixou = false
+        for (l in links) {
+            try {
+                val link = l ?: run {
+                    val tag = Regex("\"tag_name\"\\s*:\\s*\"([^\"]+)\"").find(get("https://api.github.com/repos/$REPO/releases/latest"))?.groupValues?.get(1)
+                        ?: throw Exception("API sem versão")
+                    "https://github.com/$REPO/releases/download/$tag/app-release.apk"
+                }
+                baixar(link, dest); baixou = true; break
+            } catch (e: Exception) { erro += (if (erro.isEmpty()) "" else "; ") + (e.message ?: e.toString()) }
+        }
+        if (!baixou) throw Exception("não consegui baixar o APK novo ($erro)")
+        val info = c.packageManager.getPackageArchiveInfo(dest.path, 0) ?: throw Exception("o APK baixado veio estragado")
+        @Suppress("DEPRECATION") val nova = info.versionCode
+        if (nova <= BuildConfig.VERSION_CODE) { dest.delete(); return "O app já está na versão mais nova (${BuildConfig.VERSION_NAME})" }
+        val tag = "v$nova"
         val uri = FileProvider.getUriForFile(c, "com.reigames.botaoe.files", dest)
         c.startActivity(Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
