@@ -2638,21 +2638,21 @@ function esperarRetornoTropa1Expl() {
 function espadasMissao(p) {
   log("Espadas: tocando missão " + JSON.stringify(p));
   toca(real(p));
-  espera(1800, 2500);
+  espera(2200, 3000);
   if (semEnergiaNaTela()) return "sem_energia";
 
   var ir = acha("irbal");
   if (ir) {
     log("Espadas: tocando IR");
     toca(ir);
-    espera(2500, 3500);
+    espera(2800, 3800);
     if (semEnergiaNaTela()) return "sem_energia";
   } else {
-    log("Espadas: sem IR na tela, verificando se já abriu ataque ou mobilizar");
+    log("Espadas: sem IR na tela, aguardando/verificando ataque ou mobilizar");
   }
 
   var abriuMob = false;
-  for (var tent = 0; tent < 2 && !abriuMob; tent++) {
+  for (var tent = 0; tent < 3 && !abriuMob; tent++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
@@ -2661,13 +2661,13 @@ function espadasMissao(p) {
     if (atk) {
       log("Espadas: tocando sword (tentativa " + (tent + 1) + ")");
       toca(atk);
-      espera(1800, 2600);
+      espera(2000, 2800);
     } else if (tent === 0 && acha("missoes")) {
       log("Espadas: ainda em Missões, tocando missão uma 2a vez");
       toca(real(p));
-      espera(1800, 2500);
+      espera(2200, 3000);
     } else {
-      sleep(1200);
+      espera(1200, 1800);
     }
     if (semEnergiaNaTela()) return "sem_energia";
     if (esperaAchar("mob", 3)) {
