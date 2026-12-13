@@ -2638,35 +2638,39 @@ function esperarRetornoTropa1Expl() {
 function espadasMissao(p) {
   log("Espadas: tocando missão " + JSON.stringify(p));
   toca(real(p));
-  espera(1500, 2200);
+  espera(1800, 2500);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var ir = esperaAchar("irbal", 3);
+  var ir = acha("irbal");
   if (ir) {
     log("Espadas: tocando IR");
     toca(ir);
     espera(2500, 3500);
     if (semEnergiaNaTela()) return "sem_energia";
   } else {
-    log("Espadas: sem IR, tentando seguir direto para ataque/mobilizar");
+    log("Espadas: sem IR na tela, verificando se já abriu ataque ou mobilizar");
   }
 
   var abriuMob = false;
-  for (var tent = 0; tent < 2 && !abriuMob; tent++) {
-    var atk = esperaAchar("sword", 3);
+  for (var tent = 0; tent < 3 && !abriuMob; tent++) {
+    if (acha("mob")) {
+      abriuMob = true;
+      break;
+    }
+    var atk = acha("sword");
     if (atk) {
       log("Espadas: tocando sword (tentativa " + (tent + 1) + ")");
       toca(atk);
-    } else if (tent === 0) {
-      log("Espadas: sword não achado, tocando missão novamente");
+      espera(1800, 2600);
+    } else if (tent === 0 && acha("missoes")) {
+      log("Espadas: ainda em Missões, tocando missão novamente");
       toca(real(p));
+      espera(1800, 2500);
     } else {
-      log("Espadas: usando fallback [1165, 295]");
-      toca(real([1165, 295]));
+      sleep(1000);
     }
-    espera(1600, 2400);
     if (semEnergiaNaTela()) return "sem_energia";
-    if (esperaAchar("mob", 5)) {
+    if (esperaAchar("mob", 3)) {
       abriuMob = true;
       break;
     }
