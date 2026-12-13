@@ -208,7 +208,7 @@ var painel = floaty.rawWindow(
           <Switch id="mAjudar" text="Mãozinha azul → AJUDAR" textSize="13sp"/>
           <Switch id="mBalao" text="Balãozinho azul → Pular → ACALMAR" textSize="13sp"/>
           <Switch id="mPergam" text="Pergaminho verde → ATRIBUIR" textSize="13sp"/>
-          <Switch id="mEspadas" text="Espadas amarelas → ATACAR (tropa 1)" textSize="13sp"/>
+          <Switch id="mEspadas" text="Espadas amarelas -> ATACAR (tropa 1)" textSize="13sp"/>
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
