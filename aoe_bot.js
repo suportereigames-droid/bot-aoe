@@ -2647,18 +2647,24 @@ function espadasMissao(p) {
   }
   if (!ir) { registrarErro("Exploração: não apareceu IR nas espadas amarelas"); return false; }
   toca(ir);
-  espera(2200, 3000);
+  espera(2800, 3800);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var atk = esperaAchar("sword", 5);
-  if (!atk) {
-    atk = real([1165, 295]);
+  var abriuMob = false;
+  for (var tent = 0; tent < 2 && !abriuMob; tent++) {
+    var atk = esperaAchar("sword", 4);
+    if (!atk) atk = real([1165, 295]);
+    toca(atk);
+    espera(1600, 2400);
+    if (semEnergiaNaTela()) return "sem_energia";
+    if (esperaAchar("mob", 5)) {
+      abriuMob = true;
+      break;
+    }
+    if (tent === 0) espera(1200, 1800);
   }
-  toca(atk);
-  espera(1500, 2200);
-  if (semEnergiaNaTela()) return "sem_energia";
 
-  if (!esperaAchar("mob", 5)) {
+  if (!abriuMob) {
     registrarErro("Exploração: não abriu tela de MOBILIZAR nas espadas");
     return false;
   }
@@ -2675,7 +2681,6 @@ function espadasMissao(p) {
   esperarRetornoTropa1Expl();
   return true;
 }
-
 function coletarProntas() {
   var n = 0;
   for (var i = 0; i < 8; i++) {
