@@ -2652,7 +2652,7 @@ function espadasMissao(p) {
   }
 
   var abriuMob = false;
-  for (var tent = 0; tent < 3 && !abriuMob; tent++) {
+  for (var tent = 0; tent < 2 && !abriuMob; tent++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
@@ -2663,11 +2663,11 @@ function espadasMissao(p) {
       toca(atk);
       espera(1800, 2600);
     } else if (tent === 0 && acha("missoes")) {
-      log("Espadas: ainda em Missões, tocando missão novamente");
+      log("Espadas: ainda em Missões, tocando missão uma 2a vez");
       toca(real(p));
       espera(1800, 2500);
     } else {
-      sleep(1000);
+      sleep(1200);
     }
     if (semEnergiaNaTela()) return "sem_energia";
     if (esperaAchar("mob", 3)) {
