@@ -2640,39 +2640,36 @@ function espadasMissao(p) {
   toca(real(p));
   espera(1500, 2200);
   if (semEnergiaNaTela()) return "sem_energia";
-  var ir = esperaAchar("irbal", 5);
-  if (!ir) {
-    log("Espadas: sem IR na 1a tentativa, tocando missão de novo");
-    toca(real(p));
-    espera(1500, 2200);
-    ir = esperaAchar("irbal", 4);
+
+  var ir = esperaAchar("irbal", 3);
+  if (ir) {
+    log("Espadas: tocando IR");
+    toca(ir);
+    espera(2500, 3500);
+    if (semEnergiaNaTela()) return "sem_energia";
+  } else {
+    log("Espadas: sem IR, tentando seguir direto para ataque/mobilizar");
   }
-  if (!ir) {
-    registrarErro("Exploração: não apareceu IR nas espadas amarelas");
-    return false;
-  }
-  log("Espadas: tocando IR");
-  toca(ir);
-  espera(2800, 3800);
-  if (semEnergiaNaTela()) return "sem_energia";
 
   var abriuMob = false;
   for (var tent = 0; tent < 2 && !abriuMob; tent++) {
-    var atk = esperaAchar("sword", 4);
-    if (!atk) {
-      log("Espadas: sword não achado (tentativa " + (tent + 1) + "), usando fallback [1165, 295]");
-      atk = real([1165, 295]);
+    var atk = esperaAchar("sword", 3);
+    if (atk) {
+      log("Espadas: tocando sword (tentativa " + (tent + 1) + ")");
+      toca(atk);
+    } else if (tent === 0) {
+      log("Espadas: sword não achado, tocando missão novamente");
+      toca(real(p));
     } else {
-      log("Espadas: tocando sword");
+      log("Espadas: usando fallback [1165, 295]");
+      toca(real([1165, 295]));
     }
-    toca(atk);
     espera(1600, 2400);
     if (semEnergiaNaTela()) return "sem_energia";
     if (esperaAchar("mob", 5)) {
       abriuMob = true;
       break;
     }
-    if (tent === 0) espera(1200, 1800);
   }
 
   if (!abriuMob) {
