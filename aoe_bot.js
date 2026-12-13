@@ -2783,7 +2783,7 @@ function exploracao() {
         return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "tem missão") + "; sem energia (espero ter " + (RESERVA_EXPL + 5) + ")";
       }
       log("Exploração: ajudei o aliado");
-    } else {
+    } else if (bal) {
       log("Exploração: missão do balãozinho");
       var rb = balaoMissao(bal);
       if (rb == "sem_energia") {
@@ -2793,7 +2793,7 @@ function exploracao() {
         return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "tem missão") + (coletas ? ", coletei " + coletas : "") + "; sem energia (espero ter " + (RESERVA_EXPL + 5) + ")";
       }
       if (!rb) { sairDasTelas(); garantirMapa(); return "falhou: não apareceu ACALMAR" + (feitas ? " (fiz " + feitas + ")" : ""); }
-    } else if (bal) {
+    } else {
       log("Exploração: missão das espadas amarelas");
       var re = espadasMissao(esp);
       if (re == "sem_energia") {
