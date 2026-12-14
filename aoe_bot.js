@@ -2961,15 +2961,22 @@ function abrirJogo(motivo) {
   while (Date.now() < fimJ) {
     var ij = tela(), ok = achaEmImg(ij, "lupa") || achaEmImg(ij, "mapa", [0, 650, 300, 250]), tj = achaEmImg(ij, "tentar", [400, 500, 640, 260]);
     ij.recycle();
-    if (ok) { log("Jogo aberto"); return; }
+    if (ok) { log("Jogo aberto"); garantirMapa(); return; }
     if (tj) { log("Erro de conexão do jogo: toquei em TENTAR DE NOVO"); toca(real(tj)); dorme(10000); continue; }
     // Promoções/avisos que aparecem ao abrir o jogo: fecha no X (ou Pular/voltar)
     var ix = tela(), xa = achaX(ix);
     ix.recycle();
     if (xa) { log("Fechei uma janela de oferta/aviso ao abrir o jogo (X)"); toca(real(xa)); dorme(2500); continue; }
+    // Se já passou do carregamento inicial e está preso em tela interna (ex.: Aliança), tenta sair
+    if (Date.now() > fimJ - 145000) {
+      var bVoltar = esperaVoltar(1);
+      if (bVoltar) { toca(bVoltar); dorme(1500); continue; }
+      if (voltarSeguro()) { dorme(1500); continue; }
+    }
     dorme(5000);
   }
   log("O jogo não terminou de abrir em 3 min, sigo assim mesmo");
+  garantirMapa();
 }
 function vigiaJogo() {
   if (noJogo()) { if (foraDesde) log("De volta ao jogo"); foraDesde = 0; return true; }
