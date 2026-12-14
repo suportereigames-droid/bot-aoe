@@ -2665,10 +2665,31 @@ function espadasMissao(p) {
   espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var ir = esperaAchar("irbal", 5);
+  function acharIrDinamico() {
+    var pIr = acha("irbal");
+    if (pIr) return pIr;
+    var imIr = tela();
+    var limIr = [0.75, 0.65, 0.55];
+    var achadoIr = null;
+    for (var k = 0; k < limIr.length; k++) {
+      var mIr = images.findImage(imIr, T["irbal"], { threshold: limIr[k] });
+      if (mIr) {
+        achadoIr = real([mIr.x + T["irbal"].getWidth() / 2, mIr.y + T["irbal"].getHeight() / 2]);
+        break;
+      }
+    }
+    imIr.recycle();
+    return achadoIr;
+  }
+
+  var ir = null;
+  for (var w = 0; w < 10 && !ir; w++) {
+    ir = acharIrDinamico();
+    if (!ir) sleep(500);
+  }
   if (ir) { toca(ir); espera(1200, 1600); if (semEnergiaNaTela()) return "sem_energia"; espera(600, 1000); }
   if (semEnergiaNaTela()) return "sem_energia";
-  var ir2 = acha("irbal");
+  var ir2 = acharIrDinamico();
   if (ir2) { toca(ir2); espera(1500, 2000); }
 
   var abriuMob = false;
