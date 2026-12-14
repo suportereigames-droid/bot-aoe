@@ -2730,11 +2730,18 @@ function espadasMissao(p) {
   }
   toca(real(TROPA[1]));
   espera(700, 1000);
+  var enPreMob = energia(true) * CFG.energiaMax;
+  if (enPreMob > 0 && enPreMob < 10) {
+    sairDasTelas(); garantirMapa();
+    return "sem_energia";
+  }
   var mb = acha("mob");
   if (!mb) { registrarErro("Exploração: botão MOBILIZAR sumiu"); return false; }
   toca(mb);
   espera(1800, 2500);
   if (semEnergiaNaTela()) return "sem_energia";
+  var enPosMob = energia(true) * CFG.energiaMax;
+  if (enPosMob > 0 && enPosMob < 10) return "sem_energia";
 
   sairDasTelas();
   garantirMapa();
