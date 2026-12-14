@@ -2756,7 +2756,7 @@ function coletarProntas() {
   }
   return n;
 }
-var RESERVA_EXPL = 5;        // energia que sempre fica sobrando (margem de segurança)
+var RESERVA_EXPL = 0;        // energia que sempre fica sobrando (margem de segurança)
 var explPendente = false;     // ficou missão para trás por falta de energia
 function exploracao() {
   var lupa = irProMapa();
@@ -2765,10 +2765,10 @@ function exploracao() {
   // Cada missão gasta 5 de energia: calcula quantas dá para fazer agora
   var e = energia(true);
   var pode = Math.max(0, Math.floor((e * CFG.energiaMax - RESERVA_EXPL) / 5 + 0.001));
-  console.log("Exploração: energia " + Math.round(e * CFG.energiaMax) + " → dá para " + pode + " missão(ões)");
+  console.log("Exploração: energia inicial " + Math.round(e * CFG.energiaMax) + " (estimativa: " + pode + " missão(ões))");
   // Mesmo sem energia abre: coletar recompensas não gasta energia
-  var feitas = 0, falta = false, coletas = 0, pergVisto = !CFG.mPergam, pgRes = "";
-  for (var k = 0; k < 12; k++) {
+  var feitas = 0, falhasSeguidas = 0, falta = false, coletas = 0, pergVisto = !CFG.mPergam, pgRes = "";
+  for (var k = 0; k < 50; k++) {
     if (!abrirExploracao()) {   // pode ser o mapa ainda carregando: volta para o mapa e tenta mais uma vez
       sairDasTelas(); garantirMapa(); espera(2000, 3000);
     }
@@ -2778,7 +2778,7 @@ function exploracao() {
     // Prioridade 1: pergaminho verde (são poucos e demoram, então quanto antes atribuir, melhor)
     if (!pergVisto) {
       pergVisto = true;
-      if (feitas < pode) {
+      if (!falta) {
         pgRes = pergaminho();
         if (/atribuído/.test(pgRes)) feitas++;
         if (pgRes) log("Exploração: " + pgRes);
@@ -2793,7 +2793,7 @@ function exploracao() {
     var esp = !mao && !bal && CFG.mEspadas ? achaEmImg(im, "espadas", R) : null;
     var seg = segundosDoTexto(lerTexto(im, [297, 222, 95, 28], 3));
     im.recycle();
-    if ((mao || bal || esp) && feitas >= pode) { falta = true; mao = bal = esp = null; }
+    if ((mao || bal || esp) && falta) { mao = bal = esp = null; }
     if (!mao && !bal && !esp) {
       explPendente = falta;
       var pg = "";
@@ -2864,9 +2864,16 @@ function exploracao() {
         sairDasTelas(); garantirMapa();
         return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "tem missão") + (coletas ? ", coletei " + coletas : "") + "; sem energia (espero ter " + (RESERVA_EXPL + 5) + ")";
       }
-      if (!re) { sairDasTelas(); garantirMapa(); return "falhou: erro na missão das espadas" + (feitas ? " (fiz " + feitas + ")" : ""); }
-    }
-    feitas++;
+      if (!re) {
+        falhasSeguidas++;
+        log("Exploração: falha pontual na missão das espadas (" + falhasSeguidas + "/4), tentando próxima");
+        sairDasTelas(); garantirMapa();
+        if (falhasSeguidas >= 4) return "falhou: erro na missão das espadas" + (feitas ? " (fiz " + feitas + ")" : "");
+        continue;
+      }
+      falhasSeguidas = 0;
+      }
+      feitas++;
   }
   garantirMapa();
   return "OK: fiz " + feitas + " missão(ões)";
