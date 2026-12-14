@@ -2651,7 +2651,6 @@ function espadasMissao(p) {
   var ir2 = acha("irbal");
   if (ir2) { toca(ir2); espera(800, 1100); }
 
-  // Faixa do botão ATACAR à direita do card antes de a tribo se afastar
   var alvosAtk = [[690, 320], [690, 340], [690, 295]];
   var abriuMob = false;
   for (var t = 0; t < 3 && !abriuMob; t++) {
@@ -2660,14 +2659,20 @@ function espadasMissao(p) {
       break;
     }
     var atk = acha("sword");
+    var origem = "fallback";
+    var basePt = alvosAtk[t % alvosAtk.length];
     if (atk) {
-      toca(atk);
-    } else {
-      toca(real(alvosAtk[t % alvosAtk.length]));
+      origem = "sword";
+      basePt = atk;
     }
+    var realPt = real(basePt);
+    log("ATACAR [tentativa " + (t + 1) + " | " + origem + "]: base=" + JSON.stringify(basePt) + " -> real=" + JSON.stringify(realPt));
+    toca(realPt);
     espera(900, 1300);
     if (semEnergiaNaTela()) return "sem_energia";
-    if (acha("mob") || esperaAchar("mob", 1)) {
+    var viuMob = acha("mob") || esperaAchar("mob", 1);
+    log("ATACAR [pos-clique " + (t + 1) + "]: abriu mob=" + (viuMob ? "SIM" : "NAO"));
+    if (viuMob) {
       abriuMob = true;
       break;
     }
