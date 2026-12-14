@@ -2637,26 +2637,24 @@ function esperarRetornoTropa1Expl() {
 // Espadas amarelas: toca no círculo → IR → ATACAR → Tropa 1 → MOBILIZAR → aguarda retorno
 function espadasMissao(p) {
   toca(real(p));
-  espera(1500, 2200);
+  espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var ir = esperaAchar("irbal", 5);
+  var ir = esperaAchar("irbal", 4);
   if (ir) {
     toca(ir);
-    espera(1500, 2200);
-    if (semEnergiaNaTela()) return "sem_energia";
-    var ir2 = acha("irbal");
-    if (ir2) { toca(ir2); espera(1200, 1800); }
   } else {
     toca(real([920, 225]));
-    espera(1500, 2200);
   }
-  espera(1500, 2200);
+  espera(1000, 1400);
   if (semEnergiaNaTela()) return "sem_energia";
+  var ir2 = acha("irbal");
+  if (ir2) { toca(ir2); espera(900, 1300); }
 
-  var alvosAtk = [[675, 290], [675, 315]];
+  // A tropa anda rápido após abrir o alvo: tenta ATACAR o mais cedo possível
+  var alvosAtk = [[675, 290], [675, 190], [675, 245], [675, 320]];
   var abriuMob = false;
-  for (var t = 0; t < 3 && !abriuMob; t++) {
+  for (var t = 0; t < 6 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
@@ -2667,9 +2665,9 @@ function espadasMissao(p) {
     } else {
       toca(real(alvosAtk[t % alvosAtk.length]));
     }
-    espera(1800, 2500);
+    espera(900, 1300);
     if (semEnergiaNaTela()) return "sem_energia";
-    if (acha("mob") || esperaAchar("mob", 2)) {
+    if (acha("mob") || esperaAchar("mob", 1)) {
       abriuMob = true;
       break;
     }
@@ -2681,11 +2679,11 @@ function espadasMissao(p) {
   }
 
   toca(real(TROPA[1]));
-  espera(700, 1100);
+  espera(600, 950);
   var mb = acha("mob");
   if (!mb) { registrarErro("Exploração: botão MOBILIZAR sumiu"); return false; }
   toca(mb);
-  espera(2000, 2800);
+  espera(1800, 2500);
   if (semEnergiaNaTela()) return "sem_energia";
 
   sairDasTelas();
