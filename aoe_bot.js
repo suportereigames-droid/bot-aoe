@@ -2636,51 +2636,41 @@ function esperarRetornoTropa1Expl() {
 
 // Espadas amarelas: toca no círculo → IR → ATACAR → Tropa 1 → MOBILIZAR → aguarda retorno
 function espadasMissao(p) {
-  log("Espadas: tocando missão " + JSON.stringify(p));
   toca(real(p));
-  espera(2200, 3000);
+  espera(1500, 2200);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var ir = acha("irbal");
+  var ir = esperaAchar("irbal", 5);
   if (ir) {
-    log("Espadas: tocando IR");
     toca(ir);
-    espera(2800, 3800);
+    espera(2200, 3000);
     if (semEnergiaNaTela()) return "sem_energia";
-  } else {
-    log("Espadas: sem IR na tela, aguardando/verificando ataque ou mobilizar");
   }
 
   var abriuMob = false;
-  for (var tent = 0; tent < 3 && !abriuMob; tent++) {
+  for (var t = 0; t < 6 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
     }
     var atk = acha("sword");
     if (atk) {
-      log("Espadas: tocando sword (tentativa " + (tent + 1) + ")");
       toca(atk);
-      espera(2000, 2800);
-    } else if (tent === 0 && acha("missoes")) {
-      log("Espadas: ainda em Missões, tocando missão uma 2a vez");
-      toca(real(p));
-      espera(2200, 3000);
-    } else {
-      espera(1200, 1800);
+      espera(1800, 2500);
+      if (semEnergiaNaTela()) return "sem_energia";
+      if (esperaAchar("mob", 4)) {
+        abriuMob = true;
+        break;
+      }
     }
-    if (semEnergiaNaTela()) return "sem_energia";
-    if (esperaAchar("mob", 3)) {
-      abriuMob = true;
-      break;
-    }
+    sleep(1000);
   }
 
   if (!abriuMob) {
     registrarErro("Exploração: não abriu tela de MOBILIZAR nas espadas");
     return false;
   }
-  log("Espadas: selecionando Tropa 1 e tocando MOBILIZAR");
+
   toca(real(TROPA[1]));
   espera(700, 1100);
   var mb = acha("mob");
