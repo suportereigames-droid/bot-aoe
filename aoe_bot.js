@@ -2641,15 +2641,17 @@ function espadasMissao(p) {
   if (semEnergiaNaTela()) return "sem_energia";
 
   var ir = esperaAchar("irbal", 5);
-  if (!ir) {
-    toca(real(p));
-    espera(1200, 1800);
-    ir = esperaAchar("irbal", 4);
+  if (ir) {
+    toca(ir);
+    espera(1500, 2200);
+    if (semEnergiaNaTela()) return "sem_energia";
+    var ir2 = acha("irbal");
+    if (ir2) { toca(ir2); espera(1200, 1800); }
+  } else {
+    toca(real([920, 225]));
+    espera(1500, 2200);
   }
-  if (!ir) { registrarErro("Exploração: não apareceu IR nas espadas amarelas"); return false; }
-
-  toca(ir);
-  espera(2200, 3200);
+  espera(1200, 1800);
   if (semEnergiaNaTela()) return "sem_energia";
 
   var abriuMob = false;
@@ -2661,7 +2663,7 @@ function espadasMissao(p) {
     var atk = acha("sword");
     if (atk) {
       toca(atk);
-    } else {
+    } else if (t === 0 || t === 2) {
       toca(real([665, 295]));
     }
     espera(1600, 2400);
