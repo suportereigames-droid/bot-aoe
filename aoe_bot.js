@@ -2700,8 +2700,12 @@ function espadasMissao(p) {
     return false;
   }
 
+  if (typeof xDoDigito4 === "function" && xDoDigito4() !== null && typeof cardsNoComeco === "function") {
+    cardsNoComeco();
+    espera(300, 500);
+  }
   toca(real(TROPA[1]));
-  espera(600, 950);
+  espera(700, 1000);
   var mb = acha("mob");
   if (!mb) { registrarErro("Exploração: botão MOBILIZAR sumiu"); return false; }
   toca(mb);
