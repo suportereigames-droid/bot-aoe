@@ -2651,10 +2651,10 @@ function espadasMissao(p) {
   var ir2 = acha("irbal");
   if (ir2) { toca(ir2); espera(1000, 1400); }
 
-  // Apenas posições do botão ATACAR no card (evita tocar lá em cima em castelos)
-  var alvosAtk = [[675, 290], [675, 315]];
+  // Faixa exata do botão ATACAR (espadas + "5" + "ATACAR") à direita do card
+  var alvosAtk = [[690, 320], [690, 340], [690, 295]];
   var abriuMob = false;
-  for (var t = 0; t < 2 && !abriuMob; t++) {
+  for (var t = 0; t < 3 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
@@ -2665,7 +2665,7 @@ function espadasMissao(p) {
     } else {
       toca(real(alvosAtk[t % alvosAtk.length]));
     }
-    espera(1400, 2000);
+    espera(1300, 1900);
     if (semEnergiaNaTela()) return "sem_energia";
     if (acha("mob") || esperaAchar("mob", 2)) {
       abriuMob = true;
