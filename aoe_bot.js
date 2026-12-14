@@ -2661,6 +2661,9 @@ function acharSwordDinamico() {
 }
 
 function espadasMissao(p) {
+  if (semEnergiaNaTela()) return "sem_energia";
+  var enAtual = energia(true) * CFG.energiaMax;
+  if (enAtual > 0 && enAtual < 5) return "sem_energia";
   toca(real(p));
   espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
