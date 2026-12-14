@@ -2663,7 +2663,7 @@ function acharSwordDinamico() {
 function espadasMissao(p) {
   if (semEnergiaNaTela()) return "sem_energia";
   var enAtual = energia(true) * CFG.energiaMax;
-  if (enAtual > 0 && enAtual < 5) return "sem_energia";
+  if (enAtual > 0 && enAtual < 10) return "sem_energia";
   toca(real(p));
   espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
@@ -3176,7 +3176,7 @@ function bot() {
         proxEnergiaExpl = Date.now() + 5 * 60000;
         if (acha("lupa")) {
           var en = energia(true) * CFG.energiaMax;
-          if (en >= RESERVA_EXPL + 5) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
+          if (en >= 10) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
         }
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
