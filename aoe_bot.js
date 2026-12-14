@@ -2653,6 +2653,15 @@ function acharBotaoDinamico(nome) {
   return res || null;
 }
 
+function acharBotaoDinamico(nome) {
+  var p = acha(nome);
+  if (p) return p;
+  var im = tela();
+  var res = achaEmImg(im, nome);
+  im.recycle();
+  return res || null;
+}
+
 function espadasMissao(p) {
   toca(real(p));
   espera(1100, 1500);
