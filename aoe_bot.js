@@ -3211,3 +3211,88 @@ function bot() {
     atualizarBolha();
   }
 }
+var PROX_ENERGIA_PERFIL_KEY = "proxEnergiaPerfilMs";
+var INTERVALO_ENERGIA_PERFIL_MS = 24 * 60 * 60 * 1000;
+
+var ENERGIA_PERFIL_POS = {
+  // Ajuste [x, y] na escala 1440x900 conforme o seu aparelho:
+  avatar: [72, 62],              // centro do avatar do governante na tela inicial/mapa
+  bolinhaAvatar: [108, 28],      // ponto vermelho no canto superior direito do avatar
+  maisEnergia: [1376, 268],      // botão "+" ao lado de Energia em INFORMAÇÕES DE GOVERNANTE
+  pontoMaisEnergia: [1394, 254], // pontinho vermelho no canto superior direito do "+"
+  resgatarUsar: [1112, 388],     // botão "Resgatar e usar" (1/1) em SUPRIMENTOS DE ENERGIA
+  xSuprimentos: [1365, 122],     // "X" no canto superior direito de SUPRIMENTOS DE ENERGIA
+  voltarPerfil: [66, 30]         // setinha "<-" em INFORMAÇÕES DE GOVERNANTE
+};
+
+function temVermelhoEm(img, x, y, raio) {
+  var r = raio || 4;
+  for (var dx = -r; dx <= r; dx += 2) {
+    for (var dy = -r; dy <= r; dy += 2) {
+      var xx = Math.max(0, Math.min(1439, Math.round(x + dx)));
+      var yy = Math.max(0, Math.min(899, Math.round(y + dy)));
+      var c = px(img, xx, yy);
+      if (colors.red(c) > 175 && colors.green(c) < 85 && colors.blue(c) < 85) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+function verificarEnergiaPerfilDiaria() {
+  var agora = Date.now();
+  var prox = Number(store.get(PROX_ENERGIA_PERFIL_KEY, 0)) || 0;
+  if (agora < prox) return "";
+
+  garantirMapa();
+  var img = tela();
+  var temAvisoAvatar = temVermelhoEm(img, ENERGIA_PERFIL_POS.bolinhaAvatar[0], ENERGIA_PERFIL_POS.bolinhaAvatar[1], 6);
+  img.recycle();
+
+  // Sem notificação vermelha no perfil: não entra e não desperdiça tempo ao iniciar
+  if (!temAvisoAvatar) return "";
+
+  log("Energia do perfil: notificação vermelha detectada, abrindo perfil");
+  toca(real(ENERGIA_PERFIL_POS.avatar));
+  espera(1500, 2200);
+
+  var imgPerfil = tela();
+  var temPontoMais = temVermelhoEm(imgPerfil, ENERGIA_PERFIL_POS.pontoMaisEnergia[0], ENERGIA_PERFIL_POS.pontoMaisEnergia[1], 5);
+  imgPerfil.recycle();
+
+  if (!temPontoMais) {
+    log("Energia do perfil: sem pontinho vermelho no '+', voltando");
+    var bVoltar = esperaVoltar(2);
+    if (bVoltar) toca(bVoltar);
+    else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
+    espera(1200, 1700);
+    sairDasTelas();
+    store.put(PROX_ENERGIA_PERFIL_KEY, Date.now() + INTERVALO_ENERGIA_PERFIL_MS);
+    return "OK: sem pontinho no + (próxima em 24h)";
+  }
+
+  toca(real(ENERGIA_PERFIL_POS.maisEnergia));
+  espera(1400, 2000);
+
+  // Toca em "Resgatar e usar" (1/1)
+  toca(real(ENERGIA_PERFIL_POS.resgatarUsar));
+  espera(1200, 1800);
+
+  // Fecha SUPRIMENTOS DE ENERGIA no "X"
+  var imx = tela(), xx = achaX(imx); imx.recycle();
+  if (xx) toca(real(xx));
+  else toca(real(ENERGIA_PERFIL_POS.xSuprimentos));
+  espera(1100, 1600);
+
+  // Volta na setinha "<-" para a tela inicial
+  var bSaida = esperaVoltar(2);
+  if (bSaida) toca(bSaida);
+  else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
+  espera(1200, 1700);
+  sairDasTelas();
+
+  store.put(PROX_ENERGIA_PERFIL_KEY, Date.now() + INTERVALO_ENERGIA_PERFIL_MS);
+  log("Energia do perfil: resgate diário concluído; próxima em 24h");
+  return "OK: energia resgatada";
+}
