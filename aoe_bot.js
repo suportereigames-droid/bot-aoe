@@ -2635,66 +2635,34 @@ function esperarRetornoTropa1Expl() {
 }
 
 // Espadas amarelas: toca no círculo → IR → ATACAR → Tropa 1 → MOBILIZAR → aguarda retorno
-function acharBotaoDinamico(nome) {
-  var p = acha(nome);
-  if (p) return p;
-  var im = tela();
-  var res = achaEmImg(im, nome);
-  im.recycle();
-  return res || null;
-}
-
-function acharBotaoDinamico(nome) {
-  var p = acha(nome);
-  if (p) return p;
-  var im = tela();
-  var res = achaEmImg(im, nome);
-  im.recycle();
-  return res || null;
-}
-
-function acharBotaoDinamico(nome) {
-  var p = acha(nome);
-  if (p) return p;
-  var im = tela();
-  var res = achaEmImg(im, nome);
-  im.recycle();
-  return res || null;
-}
-
 function espadasMissao(p) {
   toca(real(p));
+  espera(1200, 1700);
+  if (semEnergiaNaTela()) return "sem_energia";
+
+  var ir = esperaAchar("irbal", 4);
+  if (ir) {
+    toca(ir);
+  } else {
+    toca(real([920, 225]));
+  }
   espera(1100, 1500);
   if (semEnergiaNaTela()) return "sem_energia";
-
-  var ir = null;
-  for (var k = 0; k < 6 && !ir; k++) {
-    ir = acharBotaoDinamico("irbal");
-    if (!ir) espera(500, 800);
-  }
-  if (!ir) {
-    log("IR: não identificado na tela");
-    return false;
-  }
-  log("IR: identificado em " + JSON.stringify(ir) + " -> tocando");
-  toca(ir);
-  espera(1000, 1400);
-  if (semEnergiaNaTela()) return "sem_energia";
-
-  var ir2 = acharBotaoDinamico("irbal");
-  if (ir2) {
-    log("IR (confirmação): identificado em " + JSON.stringify(ir2) + " -> tocando");
-    toca(ir2);
-    espera(800, 1100);
-  }
+  var ir2 = acha("irbal");
+  if (ir2) { toca(ir2); espera(900, 1300); }
 
   var abriuMob = false;
   for (var t = 0; t < 4 && !abriuMob; t++) {
-    if (acharBotaoDinamico("mob")) {
+    if (acha("mob")) {
       abriuMob = true;
       break;
     }
-    var atk = acharBotaoDinamico("sword");
+    var atk = acha("sword");
+    if (!atk) {
+      var im = tela();
+      atk = achaEmImg(im, "sword");
+      im.recycle();
+    }
     if (!atk) {
       log("ATACAR [tentativa " + (t + 1) + "]: não identificado na tela");
       espera(500, 800);
@@ -2704,7 +2672,7 @@ function espadasMissao(p) {
     toca(atk);
     espera(950, 1350);
     if (semEnergiaNaTela()) return "sem_energia";
-    var viuMob = acharBotaoDinamico("mob");
+    var viuMob = acha("mob") || esperaAchar("mob", 1);
     log("ATACAR [pos-clique " + (t + 1) + "]: abriu mob=" + (viuMob ? "SIM" : "NAO"));
     if (viuMob) {
       abriuMob = true;
@@ -2713,16 +2681,14 @@ function espadasMissao(p) {
   }
 
   if (!abriuMob) {
-    registrarErro("Exploração: não identificou ou não abriu MOBILIZAR no ATACAR");
+    registrarErro("Exploração: não abriu tela de MOBILIZAR nas espadas");
     return false;
   }
 
-  var tr1 = real(TROPA[1]);
-  toca(tr1);
+  toca(real(TROPA[1]));
   espera(600, 950);
-  var mb = acharBotaoDinamico("mob");
+  var mb = acha("mob");
   if (!mb) { registrarErro("Exploração: botão MOBILIZAR sumiu"); return false; }
-  log("MOBILIZAR: identificado em " + JSON.stringify(mb) + " -> tocando");
   toca(mb);
   espera(1800, 2500);
   if (semEnergiaNaTela()) return "sem_energia";
