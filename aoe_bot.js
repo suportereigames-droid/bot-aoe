@@ -2654,17 +2654,18 @@ function espadasMissao(p) {
   espera(1200, 1800);
   if (semEnergiaNaTela()) return "sem_energia";
 
+  var alvosAtk = [[675, 285], [675, 315], [665, 295]];
   var abriuMob = false;
   for (var t = 0; t < 6 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
     }
-    var atk = acha("sword");
+    var atk = acha("sword") || esperaAchar("sword", 1);
     if (atk) {
       toca(atk);
-    } else if (t === 0 || t === 2) {
-      toca(real([665, 295]));
+    } else {
+      toca(real(alvosAtk[t % alvosAtk.length]));
     }
     espera(1600, 2400);
     if (semEnergiaNaTela()) return "sem_energia";
