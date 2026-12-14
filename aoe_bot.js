@@ -25,7 +25,7 @@ var PADRAO = {
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, mEspadas: true, energiaMax: 100,
   treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
-  prints: true, teste: false,
+  prints: true, energiaPerfil: true, teste: false,
   tropa1: "", tropa2: "", tropa3: "", tropa4: "", tropa5: ""   // herói principal de cada tropa (sem padrão: você escolhe)
 };
 // Rostos dos heróis (como aparecem na coluna da direita do mapa). Para trocar o herói da tropa 1:
@@ -200,6 +200,9 @@ var painel = floaty.rawWindow(
           <Switch id="ajudaAlianca" text="Ajuda da aliança (a cada 10 min)" textSize="15sp" textStyle="bold" layout_weight="1"/>
         </horizontal>
         <horizontal gravity="center_vertical" marginTop="4">
+          <Switch id="energiaPerfil" text="Resgatar energia do perfil" textSize="15sp" textStyle="bold" layout_weight="1"/>
+        </horizontal>
+        <horizontal gravity="center_vertical" marginTop="4">
           <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
           <button id="explorarSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
@@ -329,6 +332,7 @@ function mostrarCfg() {
     painel.treinar.setChecked(CFG.treinar);
     painel.explorar.setChecked(CFG.explorar);
     painel.ajudaAlianca.setChecked(CFG.ajudaAlianca);
+    painel.energiaPerfil.setChecked(!!CFG.energiaPerfil);
     painel.mAjudar.setChecked(CFG.mAjudar);
     painel.mBalao.setChecked(CFG.mBalao);
     painel.mPergam.setChecked(CFG.mPergam);
@@ -350,6 +354,7 @@ function lerTela() {
   CFG.treinar = painel.treinar.isChecked();
   CFG.explorar = painel.explorar.isChecked();
   CFG.ajudaAlianca = painel.ajudaAlianca.isChecked();
+  CFG.energiaPerfil = painel.energiaPerfil.isChecked();
   CFG.mAjudar = painel.mAjudar.isChecked();
   CFG.mBalao = painel.mBalao.isChecked();
   CFG.mPergam = painel.mPergam.isChecked();
@@ -2660,16 +2665,11 @@ function espadasMissao(p) {
   espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
 
-  var ir = esperaAchar("irbal", 4);
-  if (ir) {
-    toca(ir);
-  } else {
-    toca(real([920, 225]));
-  }
-  espera(1100, 1500);
+  var ir = esperaAchar("irbal", 5);
+  if (ir) { toca(ir); espera(1200, 1600); if (semEnergiaNaTela()) return "sem_energia"; espera(600, 1000); }
   if (semEnergiaNaTela()) return "sem_energia";
   var ir2 = acha("irbal");
-  if (ir2) { toca(ir2); espera(900, 1300); }
+  if (ir2) { toca(ir2); espera(1500, 2000); }
 
   var abriuMob = false;
   for (var t = 0; t < 5 && !abriuMob; t++) {
