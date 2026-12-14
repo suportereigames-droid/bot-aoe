@@ -2637,7 +2637,7 @@ function esperarRetornoTropa1Expl() {
 // Espadas amarelas: toca no círculo → IR → ATACAR → Tropa 1 → MOBILIZAR → aguarda retorno
 function espadasMissao(p) {
   toca(real(p));
-  espera(1200, 1700);
+  espera(1100, 1500);
   if (semEnergiaNaTela()) return "sem_energia";
 
   var ir = esperaAchar("irbal", 4);
@@ -2646,12 +2646,12 @@ function espadasMissao(p) {
   } else {
     toca(real([920, 225]));
   }
-  espera(1200, 1700);
+  espera(1000, 1400);
   if (semEnergiaNaTela()) return "sem_energia";
   var ir2 = acha("irbal");
-  if (ir2) { toca(ir2); espera(1000, 1400); }
+  if (ir2) { toca(ir2); espera(800, 1100); }
 
-  // Faixa exata do botão ATACAR (espadas + "5" + "ATACAR") à direita do card
+  // Faixa do botão ATACAR à direita do card antes de a tribo se afastar
   var alvosAtk = [[690, 320], [690, 340], [690, 295]];
   var abriuMob = false;
   for (var t = 0; t < 3 && !abriuMob; t++) {
@@ -2665,9 +2665,9 @@ function espadasMissao(p) {
     } else {
       toca(real(alvosAtk[t % alvosAtk.length]));
     }
-    espera(1300, 1900);
+    espera(900, 1300);
     if (semEnergiaNaTela()) return "sem_energia";
-    if (acha("mob") || esperaAchar("mob", 2)) {
+    if (acha("mob") || esperaAchar("mob", 1)) {
       abriuMob = true;
       break;
     }
