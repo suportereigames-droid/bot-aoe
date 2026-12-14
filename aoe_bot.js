@@ -2644,31 +2644,30 @@ function espadasMissao(p) {
   if (ir) {
     toca(ir);
   } else {
-    toca(real([920, 225]));
+    log("Espadas: não identifiquei o botão IR");
+    return false;
   }
   espera(1000, 1400);
   if (semEnergiaNaTela()) return "sem_energia";
   var ir2 = acha("irbal");
   if (ir2) { toca(ir2); espera(800, 1100); }
 
-  var alvosAtk = [[690, 320], [690, 340], [690, 295]];
+  // Identifica o botão ATACAR onde ele estiver na tela (sem posição fixa)
   var abriuMob = false;
-  for (var t = 0; t < 3 && !abriuMob; t++) {
+  for (var t = 0; t < 4 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
     }
-    var atk = acha("sword");
-    var origem = "fallback";
-    var basePt = alvosAtk[t % alvosAtk.length];
-    if (atk) {
-      origem = "sword";
-      basePt = atk;
+    var atk = acha("sword") || esperaAchar("sword", 1);
+    if (!atk) {
+      log("ATACAR [tentativa " + (t + 1) + "]: não identificado na tela");
+      espera(600, 900);
+      continue;
     }
-    var realPt = real(basePt);
-    log("ATACAR [tentativa " + (t + 1) + " | " + origem + "]: base=" + JSON.stringify(basePt) + " -> real=" + JSON.stringify(realPt));
-    toca(realPt);
-    espera(900, 1300);
+    log("ATACAR [tentativa " + (t + 1) + "]: identificado em " + JSON.stringify(atk));
+    toca(atk);
+    espera(1000, 1400);
     if (semEnergiaNaTela()) return "sem_energia";
     var viuMob = acha("mob") || esperaAchar("mob", 1);
     log("ATACAR [pos-clique " + (t + 1) + "]: abriu mob=" + (viuMob ? "SIM" : "NAO"));
@@ -2679,7 +2678,7 @@ function espadasMissao(p) {
   }
 
   if (!abriuMob) {
-    registrarErro("Exploração: não abriu tela de MOBILIZAR nas espadas");
+    registrarErro("Exploração: não identificou ou não abriu MOBILIZAR no ATACAR");
     return false;
   }
 
