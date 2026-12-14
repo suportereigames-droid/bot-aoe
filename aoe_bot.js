@@ -2646,15 +2646,15 @@ function espadasMissao(p) {
   } else {
     toca(real([920, 225]));
   }
-  espera(1000, 1400);
+  espera(1200, 1700);
   if (semEnergiaNaTela()) return "sem_energia";
   var ir2 = acha("irbal");
-  if (ir2) { toca(ir2); espera(900, 1300); }
+  if (ir2) { toca(ir2); espera(1000, 1400); }
 
-  // A tropa anda rápido após abrir o alvo: tenta ATACAR o mais cedo possível
-  var alvosAtk = [[675, 290], [675, 190], [675, 245], [675, 320]];
+  // Apenas posições do botão ATACAR no card (evita tocar lá em cima em castelos)
+  var alvosAtk = [[675, 290], [675, 315]];
   var abriuMob = false;
-  for (var t = 0; t < 6 && !abriuMob; t++) {
+  for (var t = 0; t < 2 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
@@ -2665,9 +2665,9 @@ function espadasMissao(p) {
     } else {
       toca(real(alvosAtk[t % alvosAtk.length]));
     }
-    espera(900, 1300);
+    espera(1400, 2000);
     if (semEnergiaNaTela()) return "sem_energia";
-    if (acha("mob") || esperaAchar("mob", 1)) {
+    if (acha("mob") || esperaAchar("mob", 2)) {
       abriuMob = true;
       break;
     }
