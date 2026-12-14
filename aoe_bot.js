@@ -2790,7 +2790,23 @@ function exploracao() {
     var im = tela(), R = [392, 150, 1048, 650];
     var mao = CFG.mAjudar ? achaEmImg(im, "mao", R) : null;
     var bal = !mao && CFG.mBalao ? achaEmImg(im, "balao", R) : null;
-    var esp = !mao && !bal && CFG.mEspadas ? achaEmImg(im, "espadas", R) : null;
+    var esp = null;
+    if (!mao && !bal && CFG.mEspadas) {
+      esp = achaEmImg(im, "espadas", R);
+      if (!esp && T["espadas"]) {
+        var limEsp = [0.75, 0.65, 0.55];
+        for (var eIdx = 0; eIdx < limEsp.length; eIdx++) {
+          var mEsp = images.findImage(im, T["espadas"], {
+            threshold: limEsp[eIdx],
+            region: [Math.max(0, R[0]), Math.max(0, R[1]), R[2], R[3]]
+          });
+          if (mEsp) {
+            esp = [mEsp.x + T["espadas"].getWidth() / 2, mEsp.y + T["espadas"].getHeight() / 2];
+            break;
+          }
+        }
+      }
+    }
     var seg = segundosDoTexto(lerTexto(im, [297, 222, 95, 28], 3));
     im.recycle();
     if ((mao || bal || esp) && falta) { mao = bal = esp = null; }
