@@ -2643,7 +2643,7 @@ function espadasMissao(p) {
   var ir = esperaAchar("irbal", 5);
   if (ir) {
     toca(ir);
-    espera(2200, 3000);
+    espera(2500, 3500);
     if (semEnergiaNaTela()) return "sem_energia";
   }
 
@@ -2657,13 +2657,17 @@ function espadasMissao(p) {
     if (atk) {
       toca(atk);
       espera(1800, 2500);
-      if (semEnergiaNaTela()) return "sem_energia";
-      if (esperaAchar("mob", 4)) {
-        abriuMob = true;
-        break;
-      }
+    } else if (!acha("missoes") && (t === 1 || t === 3)) {
+      toca(real([527, 360]));
+      espera(1500, 2200);
+    } else {
+      sleep(1000);
     }
-    sleep(1000);
+    if (semEnergiaNaTela()) return "sem_energia";
+    if (acha("mob") || esperaAchar("mob", 2)) {
+      abriuMob = true;
+      break;
+    }
   }
 
   if (!abriuMob) {
