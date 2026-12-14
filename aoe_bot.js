@@ -2635,6 +2635,26 @@ function esperarRetornoTropa1Expl() {
 }
 
 // Espadas amarelas: toca no círculo → IR → ATACAR → Tropa 1 → MOBILIZAR → aguarda retorno
+function acharSwordDinamico() {
+  var p = acha("sword");
+  if (p) return { pt: p, modo: "acha_padrao" };
+  var im = tela();
+  var limiares = [0.7, 0.6, 0.5];
+  var achado = null;
+  for (var i = 0; i < limiares.length; i++) {
+    var m = images.findImage(im, T["sword"], { threshold: limiares[i] });
+    if (m) {
+      achado = {
+        pt: real([m.x + T["sword"].getWidth() / 2, m.y + T["sword"].getHeight() / 2]),
+        modo: "findImage_" + limiares[i]
+      };
+      break;
+    }
+  }
+  im.recycle();
+  return achado;
+}
+
 function espadasMissao(p) {
   toca(real(p));
   espera(1200, 1700);
@@ -2652,25 +2672,20 @@ function espadasMissao(p) {
   if (ir2) { toca(ir2); espera(900, 1300); }
 
   var abriuMob = false;
-  for (var t = 0; t < 4 && !abriuMob; t++) {
+  for (var t = 0; t < 5 && !abriuMob; t++) {
     if (acha("mob")) {
       abriuMob = true;
       break;
     }
-    var atk = acha("sword");
-    if (!atk) {
-      var im = tela();
-      atk = achaEmImg(im, "sword");
-      im.recycle();
-    }
-    if (!atk) {
-      log("ATACAR [tentativa " + (t + 1) + "]: não identificado na tela");
-      espera(500, 800);
+    var resAtk = acharSwordDinamico();
+    if (!resAtk || !resAtk.pt) {
+      log("ATACAR [tentativa " + (t + 1) + "]: sword não encontrado na tela");
+      espera(600, 900);
       continue;
     }
-    log("ATACAR [tentativa " + (t + 1) + "]: identificado em " + JSON.stringify(atk) + " -> tocando");
-    toca(atk);
-    espera(950, 1350);
+    log("ATACAR [tentativa " + (t + 1) + " | " + resAtk.modo + "]: tocando em " + JSON.stringify(resAtk.pt));
+    toca(resAtk.pt);
+    espera(1000, 1400);
     if (semEnergiaNaTela()) return "sem_energia";
     var viuMob = acha("mob") || esperaAchar("mob", 1);
     log("ATACAR [pos-clique " + (t + 1) + "]: abriu mob=" + (viuMob ? "SIM" : "NAO"));
