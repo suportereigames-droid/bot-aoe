@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-27";
+var VERSAO_SCRIPT = "boom-28";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -70,7 +70,16 @@ for (var k in T) T[k] = images.fromBase64(T[k]);
 var SX = 2, SY = 2;
 function tela() {
   pararAgora();
-  var img = captureScreen(), w = img.getWidth(), h = img.getHeight();
+  // A captura às vezes volta vazia (troca de app, Clone App abrindo, troca de bot): tenta de novo algumas vezes.
+  var img = null;
+  for (var tn = 0; tn < 8; tn++) {
+    try { img = captureScreen(); } catch (e) { img = null; }
+    if (img) { try { if (img.getWidth() > 0 && img.getHeight() > 0) break; } catch (e2) { img = null; } }
+    img = null;
+    pararAgora(); sleep(400);
+  }
+  if (!img) throw "a captura não devolveu imagem (tentei várias vezes)";
+  var w = img.getWidth(), h = img.getHeight();
   SX = w / MW; SY = h / MH;
   var r = images.resize(img, [MW, MH]); img.recycle();
   return r;
@@ -212,14 +221,17 @@ function abrirClone(n) {
 function telaClone() {
   for (var i = 0; i < 20; i++) {
     var img = tela(), L = textos(img);
-    // é a tela do Clone App se tem o título e o + azul (a tela inicial do Android também tem "Clone App" escrito)
-    var ok = achaTexto(L, /^Clone App$/i) && !achaTexto(L, /Escolher APP/i) && achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.75);
+    var temClone = achaTexto(L, /Clone App/i) && !achaTexto(L, /Escolher APP/i);
+    var bb = achaTexto(L, /Boom Beach/i);
+    var temMais = achaImg(img, "mais", [MW / 2, MH / 2, MW / 2, MH / 2], 0.62);
+    var temVip = achaTexto(L, /OBTER VIP/i) || achaTexto(L, /GRATUITO/i);
     img.recycle();
-    if (ok) {
-      var bb = achaTexto(L, /Boom Beach/i);
+    // é a tela inicial do Clone App (não a tela de apps do Android): "Clone App" + (+ azul, "OBTER VIP" ou Boom Beach)
+    if (temClone && (temMais || temVip || bb)) {
       if (!bb) log("(tela do Clone App sem Boom Beach. Textos: " + L.slice(0, 15).map(function (o) { return o.t; }).join(" | ") + ")");
       return bb || null;
     }
+    if (i == 10) log("(ainda não vi a tela do Clone App. Textos: " + L.slice(0, 12).map(function (o) { return o.t; }).join(" | ") + ")");
     dorme(800);
   }
   hist("O Clone App não apareceu na tela.");
@@ -439,13 +451,12 @@ function logar() {
       var v = achaTexto(L, /^VOLTAR$/i);
       if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
       if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
-      // Toca na 1ª caixinha para abrir o teclado e dar foco; depois digita os 6 números,
-      // deixando o campo avançar sozinho de caixa em caixa (não toca caixa por caixa, para não errar o lugar).
+      // Toca em cada caixinha e digita o número dela (o jeito que funcionava).
       var todasOk = true;
-      toca(v.x + CAIXAS_DX[0], v.y + CAIXAS_DY); dorme(700);
       for (var i = 0; i < 6; i++) {
+        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(350);
         if (!escrever(cod.charAt(i), false)) todasOk = false;
-        dorme(350);
+        dorme(250);
       }
       // depois do último número o teclado fecha sozinho; espera ele sair
       dorme(1200);
