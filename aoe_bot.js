@@ -2778,9 +2778,12 @@ function exploracao() {
   // Cada missão gasta 5 de energia: calcula quantas dá para fazer agora
   var e = energia(true);
   var pode = Math.max(0, Math.floor((e * CFG.energiaMax - RESERVA_EXPL) / 5 + 0.001));
-  console.log("Exploração: energia inicial " + Math.round(e * CFG.energiaMax) + " (estimativa: " + pode + " missão(ões))");
-  // Mesmo sem energia abre: coletar recompensas não gasta energia
-  var feitas = 0, falhasSeguidas = 0, falta = false, coletas = 0, pergVisto = !CFG.mPergam, pgRes = "";
+  var energiaAtual = e * CFG.energiaMax;
+  console.log("Exploração: energia inicial " + Math.round(energiaAtual) + " (estimativa: " + pode + " missão(ões))");
+  // Abre mesmo sem energia (coletar recompensas não gasta), mas só TENTA missão com no mínimo 10 de energia.
+  var falta = energiaAtual < 10;
+  if (falta) console.log("Exploração: energia abaixo de 10, só coleto recompensas (missões ficam para depois)");
+  var feitas = 0, falhasSeguidas = 0, coletas = 0, pergVisto = !CFG.mPergam, pgRes = "";
   for (var k = 0; k < 50; k++) {
     if (!abrirExploracao()) {   // pode ser o mapa ainda carregando: volta para o mapa e tenta mais uma vez
       sairDasTelas(); garantirMapa(); espera(2000, 3000);
@@ -3204,6 +3207,12 @@ function bot() {
         if (ra) log("Ajuda da aliança: " + ra);
         TAREFA = "esperando a próxima tarefa";
       }
+      if (rodando && CFG.energiaPerfil) {
+        TAREFA = "Energia do perfil"; PASSOS = [];
+        var rep = verificarEnergiaPerfilDiaria();
+        if (rep) log("Energia do perfil: " + rep);
+        TAREFA = "esperando a próxima tarefa";
+      }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.treinar && (Date.now() >= proxTreino || FILAS_RES.treino !== undefined)) {
         // Treina uma fila por vez: com 2 livres faz o procedimento 2 vezes (para se faltar recurso)
@@ -3268,7 +3277,8 @@ function bot() {
     atualizarBolha();
   }
 }
-var PROX_ENERGIA_PERFIL_KEY = "proxEnergiaPerfilMs";
+var DIA_ENERGIA_PERFIL_KEY = "diaEnergiaPerfil";   // guarda a data (AAAA-MM-DD) do último dia já resolvido
+function dataDeHoje() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 var INTERVALO_ENERGIA_PERFIL_MS = 24 * 60 * 60 * 1000;
 
 var ENERGIA_PERFIL_POS = {
@@ -3298,16 +3308,15 @@ function temVermelhoEm(img, x, y, raio) {
 }
 
 function verificarEnergiaPerfilDiaria() {
-  var agora = Date.now();
-  var prox = Number(store.get(PROX_ENERGIA_PERFIL_KEY, 0)) || 0;
-  if (agora < prox) return "";
+  // Uma vez por dia: se hoje já foi resolvido, não mexe mais até amanhã.
+  if (store.get(DIA_ENERGIA_PERFIL_KEY, "") === dataDeHoje()) return "";
 
   garantirMapa();
   var img = tela();
   var temAvisoAvatar = temVermelhoEm(img, ENERGIA_PERFIL_POS.bolinhaAvatar[0], ENERGIA_PERFIL_POS.bolinhaAvatar[1], 6);
   img.recycle();
 
-  // Sem notificação vermelha no perfil: não entra e não desperdiça tempo ao iniciar
+  // Sem notificação vermelha no perfil agora: não entra; tenta de novo mais tarde no mesmo dia
   if (!temAvisoAvatar) return "";
 
   log("Energia do perfil: notificação vermelha detectada, abrindo perfil");
@@ -3325,8 +3334,8 @@ function verificarEnergiaPerfilDiaria() {
     else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
     espera(1200, 1700);
     sairDasTelas();
-    store.put(PROX_ENERGIA_PERFIL_KEY, Date.now() + INTERVALO_ENERGIA_PERFIL_MS);
-    return "OK: sem pontinho no + (próxima em 24h)";
+    store.put(DIA_ENERGIA_PERFIL_KEY, dataDeHoje());
+    return "OK: nada para resgatar hoje (vejo de novo amanhã)";
   }
 
   toca(real(ENERGIA_PERFIL_POS.maisEnergia));
@@ -3349,7 +3358,7 @@ function verificarEnergiaPerfilDiaria() {
   espera(1200, 1700);
   sairDasTelas();
 
-  store.put(PROX_ENERGIA_PERFIL_KEY, Date.now() + INTERVALO_ENERGIA_PERFIL_MS);
-  log("Energia do perfil: resgate diário concluído; próxima em 24h");
+  store.put(DIA_ENERGIA_PERFIL_KEY, dataDeHoje());
+  log("Energia do perfil: resgate do dia concluído; vejo de novo amanhã");
   return "OK: energia resgatada";
 }
