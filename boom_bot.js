@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-47";
+var VERSAO_SCRIPT = "boom-48";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -760,13 +760,34 @@ function acharTracinhos(img, yTit) {
 }
 // o texto mais de baixo (na conversa, a opção já escolhida pode ficar repetida mais em cima)
 function achaUltimo(L, re) { var m = null; for (var i = 0; i < L.length; i++) if (re.test(L[i].t) && (!m || L[i].y > m.y)) m = L[i]; return m; }
+// O leitor às vezes gruda palavras ou troca acento ("Acessoà conta"): compara sem espaços, acentos e pontuação
+function compacto(t) {
+  return String(t).toLowerCase().replace(/[àáâãäā]/g, "a").replace(/[èéêëē]/g, "e").replace(/[ìíîï]/g, "i").replace(/[òóôõö]/g, "o").replace(/[ùúûü]/g, "u").replace(/ç/g, "c").replace(/[^a-z0-9]/g, "");
+}
+function junto(re) { return { test: function (t) { return re.test(compacto(t)); } }; }
+// o começo das frases é opcional porque a bolinha "BB" pode cobrir a ponta esquerda da lista
 var RE_SUP = {
-  mensagem: /deixe\s+(a\s+)?(sua|uma)\s+mensagem/i,
-  acesso: /acesso\s+.{0,3}\s*conta.*supercell/i,   // com "Supercell": a central de ajuda pode ter outros textos de "acesso à conta"
-  usei: /conta\s+que\s+(eu\s+)?usei/i,
-  continuar: /^\W*continuar\W*$/i,
-  ativei: /ativei\s+por\s+conta/i
+  mensagem: junto(/deixea?(sua|uma)mensagem/),
+  acesso: junto(/esso.{0,2}contae?supercell/),
+  usei: junto(/(conta)?que(eu)?useipara/),
+  continuar: junto(/^(bb)?(con)?tinuar$/),
+  ativei: junto(/(ti)?veiporconta/)
 };
+var RE_LISTA = junto(/selecioneumaresposta/);
+// Na conversa, as opções ficam embaixo de "Selecione uma resposta"; o que está acima é conversa antiga
+function opcoes(L) {
+  var cab = achaTexto(L, RE_LISTA);
+  return cab ? L.filter(function (o) { return o.y > cab.y + 10; }) : L;
+}
+function esperarOpcao(re, ms) {
+  var fim = Date.now() + ms;
+  while (Date.now() < fim) { if (achaTexto(opcoes(lerTela()), re)) return true; dorme(300); }
+  return false;
+}
+function tocaOpcao(L, o) {
+  // cada opção da lista ocupa a linha inteira: toca no meio, longe da bolinha "BB"
+  if (achaTexto(L, RE_LISTA)) toca(MW / 2, o.y); else toca(o.x, o.y);
+}
 function suporte(avisoCod) {
   ACEITA_EM_PE = true;
   try { return suportePassos(avisoCod); }
@@ -791,10 +812,11 @@ function suportePassos(avisoCod) {
     var naProtecao = achaTexto(L, /Prote..o da conta|recupera..o restantes|Alternar conta/i);
     var configJogo = achaTexto(L, /Efeitos sonoros|Op..es de jogabilidade/i);
     if (!desdeAjuda && achaTexto(L, /Beach\s+Suporte/i)) desdeAjuda = Date.now();   // já começou na página do suporte
-    try { if (desdeAjuda && !noPainel && !naProtecao && !configJogo) { var tit = achaTexto(L, /Beach\s+Suporte/i); tr = acharTracinhos(img, tit ? tit.y : 0);
+    var chegou = achaTexto(L, RE_SUP.mensagem) || achaTexto(L, RE_LISTA) || achaTexto(L, RE_SUP.acesso) || achaTexto(L, RE_SUP.usei) || achaTexto(L, RE_SUP.ativei);
+    try { if (!chegou && desdeAjuda && !noPainel && !naProtecao && !configJogo) { var tit = achaTexto(L, /Beach\s+Suporte/i); tr = acharTracinhos(img, tit ? tit.y : 0);
       // não viu o desenho, mas o título está na tela em pé: o botão fica na mesma altura, no canto direito (medido no print)
       if (!tr && tit && MH > MW && Date.now() - desdeAjuda > 8000) tr = [869, tit.y]; } } finally { img.recycle(); }
-    if (achaTexto(L, RE_SUP.mensagem) || achaTexto(L, RE_SUP.acesso) || achaTexto(L, RE_SUP.usei) || achaTexto(L, RE_SUP.ativei)) break;
+    if (chegou) break;
     var erro = null, manda = "";
     if (Date.now() > fim) { erro = "demorou demais"; manda = "Deixe na tela com o botão azul \"Deixe sua mensagem\""; }
     else if (noPainel || naProtecao) {   // o X fecha tudo direto, sem precisar da setinha de voltar
@@ -823,18 +845,18 @@ function suportePassos(avisoCod) {
     { re: RE_SUP.usei, nome: "A conta que usei para entrar em contato", prox: RE_SUP.continuar, espera: 25000 },
     { re: RE_SUP.continuar, nome: "Continuar", prox: RE_SUP.ativei, espera: 25000 }
   ];
-  var k = 0, L2 = lerTela();
+  var k = 0, L2 = opcoes(lerTela());
   if (!achaTexto(L2, RE_SUP.mensagem)) for (var j = passos.length - 1; j >= 0; j--) if (achaTexto(L2, passos[j].prox)) { k = j + 1; break; }   // já está mais adiante
   for (; k < passos.length && rodando; k++) {
     var ps = passos[k], ok = false;
     while (rodando && !ok) {
       var alvo = null, ate = Date.now() + 15000;
-      while (rodando && Date.now() < ate) { var La = lerTela(); if (!(k == 0 && achaTexto(La, ps.re)) && achaTexto(La, ps.prox)) { ok = true; break; } alvo = achaUltimo(La, ps.re); if (alvo) break; dorme(500); }
+      while (rodando && Date.now() < ate) { var La = opcoes(lerTela()); if (!(k == 0 && achaTexto(La, ps.re)) && achaTexto(La, ps.prox)) { ok = true; break; } alvo = achaUltimo(La, ps.re); if (alvo) break; dorme(500); }
       if (ok) break;
       if (alvo) {
-        dorme(800); alvo = achaUltimo(lerTela(), ps.re) || alvo;   // espera a lista parar de mexer
-        hist("Suporte: " + ps.nome); toca(alvo.x, alvo.y); dorme(1500);
-        if (esperarTexto(ps.prox, ps.espera)) { ok = true; break; }
+        dorme(800); var Lt = lerTela(); alvo = achaUltimo(opcoes(Lt), ps.re) || alvo;   // espera a lista parar de mexer
+        hist("Suporte: " + ps.nome); tocaOpcao(Lt, alvo); dorme(1500);
+        if (esperarOpcao(ps.prox, ps.espera)) { ok = true; break; }
       }
       // não repete o toque sozinho: na conversa, um toque a mais pode escolher outra opção
       if (!travei(alvo ? "toquei em \"" + ps.nome + "\" e a próxima opção não apareceu" : "não achei \"" + ps.nome + "\"", "Toque em \"" + ps.nome + "\"")) return false;
@@ -846,8 +868,8 @@ function suportePassos(avisoCod) {
   hist("Quem ativou a proteção: " + r);
   if (!/^Sim/i.test(String(r))) { hist("Suporte: parei nas opções, sem responder."); return false; }
   while (rodando) {
-    var at = achaUltimo(lerTela(), RE_SUP.ativei);
-    if (at) { hist("Suporte: Eu ativei por conta própria"); toca(at.x, at.y); dorme(3000); break; }
+    var Lf = lerTela(), at = achaUltimo(opcoes(Lf), RE_SUP.ativei);
+    if (at) { hist("Suporte: Eu ativei por conta própria"); tocaOpcao(Lf, at); dorme(3000); break; }
     if (!travei("não achei \"Eu ativei por conta própria\"", "Deixe essa opção aparecendo na tela, sem tocar nela,")) return false;
   }
   hist("Suporte: textos depois da última opção: " + resumo(lerTela()));
