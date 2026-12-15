@@ -117,7 +117,13 @@ class TapService : AccessibilityService() {
             var t = 0
             while (ic == null && t < 10) { Thread.sleep(100); ic = inputMethod?.currentInputConnection; t++ }
             if (ic == null) return false
-            for (i in 0 until n) { ic.deleteSurroundingText(1, 1); Thread.sleep(40) }
+            // backspace de verdade (a página web das caixinhas do código responde à tecla, não ao deleteSurroundingText)
+            for (i in 0 until n) {
+                ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_DEL))
+                ic.sendKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_DEL))
+                try { ic.deleteSurroundingText(1, 1) } catch (_: Exception) {}
+                Thread.sleep(60)
+            }
             true
         } catch (e: Exception) { false }
     }
