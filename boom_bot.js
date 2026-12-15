@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-42";
+var VERSAO_SCRIPT = "boom-43";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -154,6 +154,7 @@ var ETAPAS = [
   { id: "cod1", nome: "Queimar o 1º código" },
   { id: "cod2", nome: "Queimar o 2º código" },
   { id: "cod3", nome: "Queimar o 3º código" },
+  { id: "suporte", nome: "Entrar em contato com o suporte" },
   { id: "meuemail", nome: "Trocar para o meu e-mail" },
   { id: "codtroca", nome: "Gerar o código de troca" },
   { id: "cliente", nome: "Entregar para o e-mail do cliente" },
@@ -712,6 +713,127 @@ function proteçao() {
   return null;
 }
 
+// ---------------- suporte: proteção → voltar → X → Ajuda → 3 tracinhos → Deixe sua mensagem → opções ----------------
+var VOLTAR_PAINEL = [983, 74];                          // setinha de voltar: mesmo canto da engrenagem do painel do ID
+var X_PAINEL = [[1400, 74], [1380, 74], [925, 73]];     // X (lado contrário da engrenagem); o último é logo fora do painel, que também fecha
+// Acha o botão de 3 tracinhos na faixa de cima: 3 barras horizontais iguais, uma embaixo da outra
+function acharTracinhos(img) {
+  var ALT = 170, PASSO = 5, seg = null;
+  for (var x = 10; x < MW - 10; x += PASSO) {
+    var y, v = [];
+    for (y = 0; y < ALT; y++) { var p = images.pixel(img, x, y); v.push((colors.red(p) * 3 + colors.green(p) * 6 + colors.blue(p)) / 10); }
+    var runs = [], ini = 0;                              // trechos de cor parecida na coluna
+    for (y = 1; y <= ALT; y++) if (y == ALT || Math.abs(v[y] - v[y - 1]) > 28) { runs.push([ini, y - ini, v[(ini + y - 1) >> 1]]); ini = y; }
+    var limpos = [];                                     // junta as bordas borradas (1-2 px) ao trecho anterior
+    for (var i = 0; i < runs.length; i++) { if (runs[i][1] <= 1 && limpos.length) limpos[limpos.length - 1][1] += runs[i][1]; else limpos.push(runs[i].slice()); }
+    var achou = null;
+    for (i = 1; i + 5 < limpos.length; i++) {
+      var a = limpos[i], g1 = limpos[i + 1], b = limpos[i + 2], g2 = limpos[i + 3], c = limpos[i + 4];
+      if (a[1] < 2 || a[1] > 12 || Math.abs(a[1] - b[1]) > 2 || Math.abs(b[1] - c[1]) > 2) continue;
+      if (g1[1] < 3 || g1[1] > 18 || Math.abs(g1[1] - g2[1]) > 2) continue;
+      if (Math.abs(a[2] - b[2]) > 25 || Math.abs(b[2] - c[2]) > 25 || Math.abs(g1[2] - g2[2]) > 25 || Math.abs(a[2] - g1[2]) < 50) continue;
+      achou = (b[0] + b[1] / 2); break;
+    }
+    if (achou !== null && seg && Math.abs(seg.y - achou) <= 3 && x - seg.b <= PASSO) seg.b = x;
+    else {
+      if (seg && seg.b - seg.a >= 12 && seg.b - seg.a <= 70) return [(seg.a + seg.b) / 2, seg.y];
+      seg = achou !== null ? { a: x, b: x, y: achou } : null;
+    }
+  }
+  return null;
+}
+// o texto mais de baixo (na conversa, a opção já escolhida pode ficar repetida mais em cima)
+function achaUltimo(L, re) { var m = null; for (var i = 0; i < L.length; i++) if (re.test(L[i].t) && (!m || L[i].y > m.y)) m = L[i]; return m; }
+var RE_SUP = {
+  mensagem: /deixe\s+(sua|uma)\s+mensagem/i,
+  acesso: /acesso\s+.{0,3}\s*conta.*supercell/i,   // com "Supercell": a central de ajuda pode ter outros textos de "acesso à conta"
+  usei: /conta\s+que\s+(eu\s+)?usei/i,
+  continuar: /^\W*continuar\W*$/i,
+  ativei: /ativei\s+por\s+conta/i
+};
+function suporte() {
+  etapa("suporte", "fazendo");
+  function resumo(L) { return L.slice(0, 25).map(function (o) { return o.t; }).join(" | "); }
+  function travei(motivo, oQue) {
+    var L = lerTela();
+    hist("Suporte: travei (" + motivo + "). Textos: " + resumo(L));
+    salvarTelaDesconhecida("suporte: " + motivo, L);
+    var r = perguntar("Travei no suporte (" + motivo + ").\n" + oQue + " (na mão ou pelo \"controlar\") e toque em Pronto, que eu continuo daí.", ["Pronto", "Parar"]);
+    return /Pronto/i.test(String(r));
+  }
+  var nVoltar = 0, nX = 0, nAjuda = 0, nMenu = 0, nJogo = 0, desdeAjuda = 0, fim = Date.now() + 120000;
+  function zerar() { nVoltar = nX = nAjuda = nMenu = nJogo = 0; fim = Date.now() + 120000; }
+  // Parte 1: até aparecer "Deixe sua mensagem" (ou já as opções da conversa)
+  while (rodando) {
+    var img = tela(), L = textos(img), tr = null, t;
+    var noPainel = achaTexto(L, /MEUS JOGOS/i);
+    var naProtecao = achaTexto(L, /Prote..o da conta|recupera..o restantes|Alternar conta/i);
+    var configJogo = achaTexto(L, /Efeitos sonoros|Op..es de jogabilidade/i);
+    try { if (desdeAjuda && !noPainel && !naProtecao && !configJogo) tr = acharTracinhos(img); } finally { img.recycle(); }
+    if (achaTexto(L, RE_SUP.mensagem) || achaTexto(L, RE_SUP.acesso) || achaTexto(L, RE_SUP.usei) || achaTexto(L, RE_SUP.ativei)) break;
+    var erro = null, manda = "";
+    if (Date.now() > fim) { erro = "demorou demais"; manda = "Deixe na tela com o botão azul \"Deixe sua mensagem\""; }
+    else if (noPainel) {
+      if (nX >= X_PAINEL.length) { erro = "o X do painel não fechou"; manda = "Feche o painel do Supercell ID"; }
+      else { var q = X_PAINEL[nX++]; log("Suporte: X do painel (" + nX + ")"); toca(q[0], q[1]); dorme(2000); continue; }
+    } else if (naProtecao) {
+      if (++nVoltar > 4) { erro = "a setinha de voltar não funcionou"; manda = "Volte para a página que tem a engrenagem"; }
+      else { log("Suporte: setinha de voltar (" + nVoltar + ")"); toca(VOLTAR_PAINEL[0], VOLTAR_PAINEL[1]); dorme(2000); continue; }
+    } else if (configJogo) {
+      t = achaTexto(L, /^Ajuda$/i);
+      if (!t || ++nAjuda > 3) { erro = t ? "o botão Ajuda não abriu" : "não achei o botão Ajuda"; manda = "Toque no botão azul Ajuda"; desdeAjuda = Date.now(); }
+      else { log("Suporte: Ajuda (" + nAjuda + ")"); toca(t.x, t.y); desdeAjuda = Date.now(); dorme(3500); continue; }
+    } else if (desdeAjuda) {
+      if (tr && nMenu < 3) { nMenu++; log("Suporte: 3 tracinhos em " + Math.round(tr[0]) + "," + Math.round(tr[1]) + " (" + nMenu + ")"); toca(tr[0], tr[1]); dorme(2500); continue; }
+      if (nMenu < 3 && Date.now() - desdeAjuda < 25000) { dorme(700); continue; }   // ainda carregando
+      erro = nMenu ? "toquei nos 3 tracinhos e o menu não abriu" : "não achei os 3 tracinhos"; manda = "Abra o menu dos 3 tracinhos";
+    } else {
+      if (++nJogo > 3) { erro = "não reconheci a tela"; manda = "Toque no botão azul Ajuda"; desdeAjuda = Date.now(); }
+      else { log("Suporte: engrenagem do jogo (" + nJogo + ")"); toca(GEAR_JOGO[0], GEAR_JOGO[1]); dorme(2500); continue; }
+    }
+    if (!travei(erro, manda)) return false;
+    if (desdeAjuda) desdeAjuda = Date.now();
+    zerar();
+  }
+  // Parte 2: toca em cada opção e só segue quando a próxima aparecer
+  var passos = [
+    { re: RE_SUP.mensagem, nome: "Deixe sua mensagem", prox: RE_SUP.acesso, espera: 45000 },
+    { re: RE_SUP.acesso, nome: "Acesso à conta Supercell ID", prox: RE_SUP.usei, espera: 25000 },
+    { re: RE_SUP.usei, nome: "A conta que usei para entrar em contato", prox: RE_SUP.continuar, espera: 25000 },
+    { re: RE_SUP.continuar, nome: "Continuar", prox: RE_SUP.ativei, espera: 25000 }
+  ];
+  var k = 0, L2 = lerTela();
+  if (!achaTexto(L2, RE_SUP.mensagem)) for (var j = passos.length - 1; j >= 0; j--) if (achaTexto(L2, passos[j].prox)) { k = j + 1; break; }   // já está mais adiante
+  for (; k < passos.length && rodando; k++) {
+    var ps = passos[k], ok = false;
+    while (rodando && !ok) {
+      var alvo = null, ate = Date.now() + 15000;
+      while (rodando && Date.now() < ate) { var La = lerTela(); if (!(k == 0 && achaTexto(La, ps.re)) && achaTexto(La, ps.prox)) { ok = true; break; } alvo = achaUltimo(La, ps.re); if (alvo) break; dorme(500); }
+      if (ok) break;
+      if (alvo) {
+        dorme(800); alvo = achaUltimo(lerTela(), ps.re) || alvo;   // espera a lista parar de mexer
+        hist("Suporte: " + ps.nome); toca(alvo.x, alvo.y); dorme(1500);
+        if (esperarTexto(ps.prox, ps.espera)) { ok = true; break; }
+      }
+      // não repete o toque sozinho: na conversa, um toque a mais pode escolher outra opção
+      if (!travei(alvo ? "toquei em \"" + ps.nome + "\" e a próxima opção não apareceu" : "não achei \"" + ps.nome + "\"", "Toque em \"" + ps.nome + "\"")) return false;
+    }
+  }
+  if (!rodando) return false;
+  // Esta é uma declaração ao suporte e não dá para desfazer: confirma no painel, conta por conta
+  var r = perguntar("O suporte quer saber quem ativou a proteção desta conta.\nFoi você mesmo que ativou?", ["Sim, eu ativei", "Não fui eu"]);
+  hist("Quem ativou a proteção: " + r);
+  if (!/^Sim/i.test(String(r))) { hist("Suporte: parei nas opções, sem responder."); return false; }
+  while (rodando) {
+    var at = achaUltimo(lerTela(), RE_SUP.ativei);
+    if (at) { hist("Suporte: Eu ativei por conta própria"); toca(at.x, at.y); dorme(3000); break; }
+    if (!travei("não achei \"Eu ativei por conta própria\"", "Deixe essa opção aparecendo na tela, sem tocar nela,")) return false;
+  }
+  hist("Suporte: textos depois da última opção: " + resumo(lerTela()));
+  etapa("suporte", "feito");
+  return true;
+}
+
 // No fim: só conta 1 uso se você confirmar no painel que o suporte deu certo
 function concluir() {
   if (!cloneAtual) return;
@@ -733,10 +855,16 @@ function bot() {
     hist("===== Suporte Boom Beach iniciado (" + VERSAO_SCRIPT + ") =====");
     cloneAtual = 0; zerarEtapas();
     // De onde começar? (para testar sem refazer login toda vez numa conta já logada)
-    var de = perguntar("De onde começar?", ["Do começo (abrir clone + login)", "Já está logado: ir direto para a proteção/códigos"]);
+    var de = perguntar("De onde começar?", ["Do começo (abrir clone + login)", "Já está logado: ir direto para a proteção/códigos", "Só o suporte (já passei dos códigos)"]);
     var soProtecao = /proteç|proteÇ|logado|direto/i.test(de);
     var p = null;
-    if (soProtecao) {
+    if (/^Só o suporte/i.test(de)) {
+      hist("Começando direto no suporte.");
+      cloneAtual = store.get("ultimoClone", 1) || 1;
+      for (var e0 = 0; e0 < ETAPAS.length && ETAPAS[e0].id != "suporte"; e0++) etapa(ETAPAS[e0].id, "pulado");
+      if (!suporte()) errarAtual("não deu (veja o histórico)");
+      else hist("Parei aqui: me ensine o que fazer depois de \"Eu ativei por conta própria\".");
+    } else if (soProtecao) {
       hist("Começando direto na proteção (conta já logada, jogo já aberto).");
       cloneAtual = store.get("ultimoClone", 1) || 1;
       etapa("clone", "pulado"); etapa("boom", "pulado"); etapa("jogo", "pulado"); etapa("inicio", "pulado"); etapa("login", "pulado");
@@ -767,7 +895,16 @@ function bot() {
         var completo = p.num ? p.num.replace(/\*+/g, d4) : "****" + d4;
         hist("4 últimos dígitos: " + d4 + "  ·  número completo: " + completo);
       }
-      hist("Parei aqui: me ensine o que fazer agora (excluir os códigos / trocar e-mail).");
+      var segue = true;
+      if (/^Sim/i.test(String(r))) {
+        etapa("cod1", "fazendo");
+        // o bot ainda não sabe excluir os códigos: espera você fazer na mão
+        var feitoCod = perguntar("Exclua os 3 códigos na mão (ou pelo \"controlar\"), volte para a tela \"Proteção da conta\" e toque em Pronto.", ["Pronto", "Parar"]);
+        segue = /Pronto/i.test(String(feitoCod));
+        if (segue) { etapa("cod1", "feito", "na mão"); etapa("cod2", "feito", "na mão"); etapa("cod3", "feito", "na mão"); }
+      } else { etapa("cod1", "pulado"); etapa("cod2", "pulado"); etapa("cod3", "pulado"); }
+      if (!segue || !suporte()) errarAtual("não deu (veja o histórico)");
+      else hist("Parei aqui: me ensine o que fazer depois de \"Eu ativei por conta própria\".");
     }
     concluir();
   } catch (e) {
