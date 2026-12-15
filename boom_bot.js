@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-31";
+var VERSAO_SCRIPT = "boom-32";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -455,12 +455,14 @@ function logar() {
       var v = achaTexto(L, /^VOLTAR$/i);
       if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
       if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
-      // Toca em cada caixinha e digita o número dela (o jeito que funcionava).
+      // Toca em cada caixinha, espera o cursor abrir e digita o número dela (tenta 2x por caixa).
       var todasOk = true;
       for (var i = 0; i < 6; i++) {
-        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(350);
-        if (!escrever(cod.charAt(i), false)) todasOk = false;
-        dorme(250);
+        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(600);
+        var okd = escrever(cod.charAt(i), false);
+        if (!okd) { dorme(400); toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(500); okd = escrever(cod.charAt(i), false); }
+        if (!okd) todasOk = false;
+        dorme(300);
       }
       // depois do último número o teclado fecha sozinho; espera ele sair
       dorme(1200);

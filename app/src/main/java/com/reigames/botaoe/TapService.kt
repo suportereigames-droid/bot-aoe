@@ -98,7 +98,11 @@ class TapService : AccessibilityService() {
     private fun digitar(texto: String, enter: Boolean): Boolean {
         if (android.os.Build.VERSION.SDK_INT < 33) return false
         return try {
-            val ic = inputMethod?.currentInputConnection
+            // o campo (ex.: caixinhas do código numa página web) pode demorar a "abrir o cursor" depois do toque:
+            // espera a conexão aparecer por até ~2 s em vez de desistir na hora.
+            var ic = inputMethod?.currentInputConnection
+            var t = 0
+            while (ic == null && t < 20) { Thread.sleep(100); ic = inputMethod?.currentInputConnection; t++ }
             if (ic == null) { Log.i("Escrever: nenhum campo com o cursor para digitar"); return false }
             ic.commitText(texto, 1, null)
             if (enter) ic.performEditorAction(android.view.inputmethod.EditorInfo.IME_ACTION_DONE)
