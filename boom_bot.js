@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-38";
+var VERSAO_SCRIPT = "boom-40";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -603,51 +603,86 @@ function lerProtecao(L) {
 }
 function proteçao() {
   etapa("protecao", "fazendo");
-  var fim = Date.now() + 120000, ultimo = "";
-  var confirmou = false, balao2 = false, abriuPainel = false, abriuGear = false;
-  while (rodando && Date.now() < fim) {
-    var img = tela(), L = textos(img), balao = false, feito = "";
+  // fase: "jogo" (chegar até o Supercell ID) → "painel" (toquei no Sim, esperando o painel da conta) → "config" (toquei na engrenagem do painel, procurando a Proteção)
+  // As Configurações do jogo podem continuar visíveis atrás do painel: por isso, nas fases painel/config, não toca em mais nada do jogo.
+  var fase = "jogo", desde = 0, fim = 0, ultimo = "";
+  var confirmou = false, nSim = 0, nGear = 0, nJogo = 0, nBalao = 0, rolou = 0, rolouProt = 0, voltas = 0;
+  function zerar() { fase = "jogo"; nSim = nGear = nJogo = nBalao = rolou = rolouProt = voltas = 0; fim = Date.now() + 120000; }
+  function resumo(L) { return L.slice(0, 25).map(function (o) { return o.t; }).join(" | "); }
+  function rolar() { swipe(1100 * SX, 650 * SY, 1100 * SX, 470 * SY, 700); dorme(1000); }   // curtinho, para não passar da Proteção
+  // travou: salva o print e pergunta no painel, em vez de ficar repetindo toque
+  function ajuda(motivo, L) {
+    hist("Proteção: travei (" + motivo + "). Textos: " + resumo(L));
+    salvarTelaDesconhecida("proteção: " + motivo, L);
+    var r = perguntar("Travei na proteção (" + motivo + ").\nDeixe o tablet na tela \"Proteção da conta\" (na mão ou pelo \"controlar\") e toque em Pronto, que eu continuo daí.", ["Pronto", "Parar"]);
+    if (!/Pronto/i.test(String(r))) return false;
+    zerar(); return true;
+  }
+  zerar();
+  while (rodando) {
+    var img = tela(), L = textos(img), balao = false, t;
     try { balao = eBalao(img, L); } finally { img.recycle(); }
-    var t;
-    // já estamos na tela de proteção?
+    if (Date.now() > fim) { if (ajuda("demorou demais", L)) continue; return null; }
+
+    // 1) já estamos na tela de proteção?
     if (achaTexto(L, /Prote..o da conta/i) || achaTexto(L, /recupera..o restantes/i) || achaTexto(L, /restantes?\s*:?\s*\d/i)) {
       var p = lerProtecao(L);
       if (p.rest === null) {   // rola para baixo dentro do painel do ID (lado direito)
-        swipe(1100 * SX, 650 * SY, 1100 * SX, 300 * SY, 450); dorme(900); continue;
+        if (++rolouProt > 8) { if (ajuda("não achei os códigos restantes", L)) continue; return null; }
+        log("Proteção: rolando até os códigos restantes"); rolar(); continue;
       }
       hist("Proteção: códigos restantes = " + p.rest + (p.num ? ", número " + p.num : ""));
       etapa("protecao", "feito", p.rest + " código(s)" + (p.num ? " · " + p.num : ""));
       store.put("protecao", p);
       return p;
     }
-    // o painel da conta (MEUS JOGOS, Alternar conta) e as Configurações têm fundo claro e podem parecer "balão": não trate como balão
-    var ehPainel = achaTexto(L, /MEUS JOGOS/i) || achaTexto(L, /AMIGOS/i) || achaTexto(L, /Alternar conta/i) || achaTexto(L, /Prote..o da conta/i) || achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i) || achaTexto(L, /Supercell ID/i);
-    if ((t = achaTexto(L, /SIM,?\s*INICIAR/i)) && !confirmou) {
-      toca(t.x, t.y); confirmou = true; feito = "SIM, INICIAR SESSÃO"; dorme(3000);
-    } else if (balao && !ehPainel) {
-      toca(1100, 150); feito = "balão: toquei na tela"; dorme(1100);
-    } else if (!abriuGear && achaTexto(L, /Alternar conta/i)) {
-      abriuGear = true; feito = "já no painel de configurações do ID";   // só esperar a rolagem acima
-      swipe(1100 * SX, 650 * SY, 1100 * SX, 300 * SY, 450); dorme(900);
-    } else if (!abriuPainel && achaTexto(L, /MEUS JOGOS/i)) {
-      // painel do ID aberto: toca na engrenagem dele
-      abriuPainel = true; toca(GEAR_PAINEL[0], GEAR_PAINEL[1]); feito = "engrenagem do painel do ID"; dorme(2000);
-    } else if (achaTexto(L, /Supercell ID/i) && (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i))) {
-      // Configurações do jogo: o Supercell ID agora está "Sim" (verde) → abre o painel do ID
-      var sid = achaTexto(L, /^Supercell ID$/i), sim = null;
-      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?Sim$/i.test(L[j].t) && sid && L[j].y > sid.y && L[j].y < sid.y + 60) sim = L[j];
-      if (sim) { toca(sim.x, sim.y); feito = "Supercell ID (Sim)"; } else if (sid) { toca(sid.x, sid.y + 40); feito = "abaixo de Supercell ID"; }
-      dorme(2500);
-    } else {
-      toca(GEAR_JOGO[0], GEAR_JOGO[1]); feito = "engrenagem do jogo"; dorme(2000);
+    // 2) confirmação do login
+    if (!confirmou && (t = achaTexto(L, /SIM,?\s*INICIAR/i))) {
+      confirmou = true; log("Proteção: SIM, INICIAR SESSÃO"); toca(t.x, t.y); dorme(3000); continue;
     }
-    if (feito) { log("Proteção: " + feito); continue; }
-    var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
-    if (tx != ultimo) { ultimo = tx; log("(proteção: esperando... " + tx + ")"); }
-    checarTravado("proteção", L);
-    dorme(350);
+    // 3) painel da conta aberto: toca na engrenagem dele (quantas vezes precisar, não só uma)
+    if (achaTexto(L, /MEUS JOGOS/i)) {
+      if (++nGear > 4) { if (ajuda("a engrenagem do painel do ID não abriu", L)) continue; return null; }
+      log("Proteção: engrenagem do painel do ID (" + nGear + ")");
+      toca(GEAR_PAINEL[0], GEAR_PAINEL[1]); fase = "config"; rolou = 0; dorme(2500); continue;
+    }
+    // 4) dentro das configurações do ID: só rola procurando a Proteção
+    if (fase == "config" || achaTexto(L, /Alternar conta/i)) {
+      fase = "config";
+      if (rolou == 0) hist("Proteção: abri as configurações do ID. Textos: " + resumo(L));
+      if (++rolou <= 8) { log("Proteção: procurando \"Proteção da conta\" (" + rolou + ")"); rolar(); continue; }
+      if (++voltas >= 2) { if (ajuda("não achei \"Proteção da conta\"", L)) continue; return null; }
+      salvarTelaDesconhecida("proteção: configurações do ID", L);
+      fase = "jogo"; rolou = 0; continue;
+    }
+    // 5) toquei no Sim: espera o painel da conta aparecer, sem tocar em nada
+    if (fase == "painel") {
+      if (Date.now() - desde < 8000) { dorme(500); continue; }
+      hist("Proteção: o painel do ID não apareceu. Textos: " + resumo(L));
+      fase = "jogo";
+    }
+    var conf = achaTexto(L, /Supercell ID/i) && (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i));
+    if (conf) {
+      // 6) Configurações do jogo: Supercell ID "Sim" (verde) → abre o painel do ID
+      if (++nSim > 3) { if (ajuda("toquei no Supercell ID e o painel não abriu", L)) continue; return null; }
+      var sid = achaTexto(L, /^Supercell ID$/i) || achaTexto(L, /Supercell ID/i), sim = null;
+      for (var j = 0; j < L.length; j++) if (/^(ID\s*)?Sim$/i.test(L[j].t) && L[j].y > sid.y && L[j].y < sid.y + 70) sim = L[j];
+      log("Proteção: " + (sim ? "Supercell ID (Sim)" : "abaixo de Supercell ID") + " (" + nSim + ")");
+      if (sim) toca(sim.x, sim.y); else toca(sid.x, sid.y + 40);
+      fase = "painel"; desde = Date.now(); dorme(2000); continue;
+    }
+    // 7) balão de conversa (AMIGOS, Idioma etc. são painéis claros, não balões)
+    if (balao && !achaTexto(L, /AMIGOS|Efeitos sonoros|Idioma|Supercell ID/i)) {
+      if (++nBalao > 8) { if (ajuda("parece balão, mas não fecha", L)) continue; return null; }
+      log("Proteção: balão: toquei na tela (" + nBalao + ")"); toca(1100, 150); dorme(1100);
+    } else {
+      // 8) jogo
+      if (++nJogo > 6) { if (ajuda("a engrenagem do jogo não abriu as Configurações", L)) continue; return null; }
+      log("Proteção: engrenagem do jogo (" + nJogo + ")"); toca(GEAR_JOGO[0], GEAR_JOGO[1]); dorme(2000);
+    }
+    var tx = resumo(L);
+    if (tx != ultimo) { ultimo = tx; log("(proteção: textos que eu via: " + tx + ")"); }
   }
-  if (rodando) hist("Proteção: demorou demais. Parei.");
   return null;
 }
 
