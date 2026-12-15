@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-37";
+var VERSAO_SCRIPT = "boom-38";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -620,9 +620,11 @@ function proteçao() {
       store.put("protecao", p);
       return p;
     }
+    // o painel da conta (MEUS JOGOS, Alternar conta) e as Configurações têm fundo claro e podem parecer "balão": não trate como balão
+    var ehPainel = achaTexto(L, /MEUS JOGOS/i) || achaTexto(L, /AMIGOS/i) || achaTexto(L, /Alternar conta/i) || achaTexto(L, /Prote..o da conta/i) || achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /Idioma/i) || achaTexto(L, /Supercell ID/i);
     if ((t = achaTexto(L, /SIM,?\s*INICIAR/i)) && !confirmou) {
       toca(t.x, t.y); confirmou = true; feito = "SIM, INICIAR SESSÃO"; dorme(3000);
-    } else if (balao) {
+    } else if (balao && !ehPainel) {
       toca(1100, 150); feito = "balão: toquei na tela"; dorme(1100);
     } else if (!abriuGear && achaTexto(L, /Alternar conta/i)) {
       abriuGear = true; feito = "já no painel de configurações do ID";   // só esperar a rolagem acima
