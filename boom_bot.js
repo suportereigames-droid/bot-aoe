@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-45";
+var VERSAO_SCRIPT = "boom-46";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -715,31 +715,44 @@ function proteçao() {
 
 // ---------------- suporte: proteção → X → Ajuda → 3 tracinhos → Deixe sua mensagem → opções ----------------
 var X_PAINEL = [[1394, 74], [1394, 74], [925, 73]];     // X do painel do ID (medido no print); o último é logo fora do painel, que também fecha
-// Acha o botão de 3 tracinhos na faixa de cima: 3 barras horizontais iguais, uma embaixo da outra
-function acharTracinhos(img) {
-  var ALT = 170, PASSO = 5, seg = null;
-  for (var x = 10; x < MW - 10; x += PASSO) {
-    var y, v = [];
-    for (y = 0; y < ALT; y++) { var p = images.pixel(img, x, y); v.push((colors.red(p) * 3 + colors.green(p) * 6 + colors.blue(p)) / 10); }
-    var runs = [], ini = 0;                              // trechos de cor parecida na coluna
-    for (y = 1; y <= ALT; y++) if (y == ALT || Math.abs(v[y] - v[y - 1]) > 28) { runs.push([ini, y - ini, v[(ini + y - 1) >> 1]]); ini = y; }
-    var limpos = [];                                     // junta as bordas borradas (1-2 px) ao trecho anterior
-    for (var i = 0; i < runs.length; i++) { if (runs[i][1] <= 1 && limpos.length) limpos[limpos.length - 1][1] += runs[i][1]; else limpos.push(runs[i].slice()); }
-    var achou = null;
-    for (i = 1; i + 5 < limpos.length; i++) {
-      var a = limpos[i], g1 = limpos[i + 1], b = limpos[i + 2], g2 = limpos[i + 3], c = limpos[i + 4];
-      if (a[1] < 2 || a[1] > 12 || Math.abs(a[1] - b[1]) > 2 || Math.abs(b[1] - c[1]) > 2) continue;
-      if (g1[1] < 3 || g1[1] > 18 || Math.abs(g1[1] - g2[1]) > 2) continue;
-      if (Math.abs(a[2] - b[2]) > 25 || Math.abs(b[2] - c[2]) > 25 || Math.abs(g1[2] - g2[2]) > 25 || Math.abs(a[2] - g1[2]) < 50) continue;
-      achou = (b[0] + b[1] / 2); break;
+// Acha o botão de 3 tracinhos: 3 barras horizontais iguais e igualmente espaçadas, com fundo liso em volta.
+// yTit = altura do título "Boom Beach Suporte" (avisos em cima empurram o cabeçalho para baixo).
+function acharTracinhos(img, yTit) {
+  var PASSO = 4, cands = [];
+  function perto(a, b) { return Math.abs(a - b) <= 22; }
+  function varrer(x0, x1, y0, y1) {
+    y0 = Math.max(0, Math.round(y0)); y1 = Math.min(MH, Math.round(y1));
+    var cols = [], n = y1 - y0, x, y, c;
+    for (x = x0; x < x1; x += PASSO) {
+      var v = [];
+      for (y = y0; y < y1; y++) { var p = images.pixel(img, x, y); v.push((colors.red(p) * 3 + colors.green(p) * 6 + colors.blue(p)) / 10); }
+      cols.push(v);
     }
-    if (achou !== null && seg && Math.abs(seg.y - achou) <= 3 && x - seg.b <= PASSO) seg.b = x;
-    else {
-      if (seg && seg.b - seg.a >= 12 && seg.b - seg.a <= 70) return [(seg.a + seg.b) / 2, seg.y];
-      seg = achou !== null ? { a: x, b: x, y: achou } : null;
+    // na coluna c, centrado em y: barra em y-d, y, y+d e fundo no meio e por fora
+    function barra(v, y, d) {
+      var m = Math.round(d / 2), f = Math.round(d * 1.5);
+      if (y - f < 0 || y + f >= n) return false;
+      var b = v[y], g = v[y - m];
+      return Math.abs(b - g) >= 30 && perto(v[y - d], b) && perto(v[y + d], b) && perto(v[y + m], g) && perto(v[y - f], g) && perto(v[y + f], g);
+    }
+    function fundo(v, y, d) { var g = v[y]; return perto(v[y - d], g) && perto(v[y + d], g) && perto(v[y - Math.round(d / 2)], g) && perto(v[y + Math.round(d / 2)], g); }
+    for (var d = 5; d <= 20; d++) for (y = Math.ceil(d * 1.5); y < n - d * 1.5; y++) {
+      for (c = 0; c < cols.length; c++) {
+        if (!barra(cols[c], y, d)) continue;
+        var a = c; while (c + 1 < cols.length && barra(cols[c + 1], y, d)) c++;
+        var larg = (c - a + 1) * PASSO;
+        if (larg < 14 || larg > 72 || larg < d * 1.6 || a < 2 || c + 2 >= cols.length) continue;
+        if (!fundo(cols[a - 2], y, d) || !fundo(cols[c + 2], y, d)) continue;   // letras como "E" têm haste do lado: não servem
+        cands.push([x0 + (a + c) / 2 * PASSO, y0 + y, larg]);
+      }
     }
   }
-  return null;
+  varrer(0, MW, 0, 200);                                     // cabeçalho no topo
+  if (!cands.length && yTit) varrer(0, MW, yTit - 90, yTit + 90);   // cabeçalho na altura do título
+  if (!cands.length) { varrer(0, 200, 170, MH); varrer(MW - 200, MW, 170, MH); }   // cantos
+  if (!cands.length) return null;
+  cands.sort(function (p, q) { return q[2] - p[2]; });        // o mais largo
+  return [cands[0][0], cands[0][1]];
 }
 // o texto mais de baixo (na conversa, a opção já escolhida pode ficar repetida mais em cima)
 function achaUltimo(L, re) { var m = null; for (var i = 0; i < L.length; i++) if (re.test(L[i].t) && (!m || L[i].y > m.y)) m = L[i]; return m; }
@@ -768,7 +781,7 @@ function suporte(avisoCod) {
     var noPainel = achaTexto(L, /MEUS JOGOS/i);
     var naProtecao = achaTexto(L, /Prote..o da conta|recupera..o restantes|Alternar conta/i);
     var configJogo = achaTexto(L, /Efeitos sonoros|Op..es de jogabilidade/i);
-    try { if (desdeAjuda && !noPainel && !naProtecao && !configJogo) tr = acharTracinhos(img); } finally { img.recycle(); }
+    try { if (desdeAjuda && !noPainel && !naProtecao && !configJogo) { var tit = achaTexto(L, /Beach\s+Suporte/i); tr = acharTracinhos(img, tit ? tit.y : 0); } } finally { img.recycle(); }
     if (achaTexto(L, RE_SUP.mensagem) || achaTexto(L, RE_SUP.acesso) || achaTexto(L, RE_SUP.usei) || achaTexto(L, RE_SUP.ativei)) break;
     var erro = null, manda = "";
     if (Date.now() > fim) { erro = "demorou demais"; manda = "Deixe na tela com o botão azul \"Deixe sua mensagem\""; }
