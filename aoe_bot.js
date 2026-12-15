@@ -2782,6 +2782,18 @@ function coletarProntas() {
   }
   return n;
 }
+// A tropa 1 está livre para ATACAR? (lê a coluna de heróis no mapa)
+// Livre = no castelo (fora da coluna) ou com barraquinha (parada). Comício/voltando/coletando/andando = ocupada.
+// Se não conseguir ler a coluna, deixa seguir (true), para não travar as espadas à toa.
+function tropa1LivreNoMapa() {
+  var im = tela(), ls = colunaHerois(im); im.recycle();
+  if (!ls || !ls.length) return true;
+  var t1 = null;
+  for (var i = 0; i < ls.length; i++) if (ls[i].t1) t1 = ls[i];
+  if (!t1) return true;          // tropa 1 no castelo = livre
+  if (t1.tenda) return true;     // barraquinha (parada) = livre
+  return false;                  // comício/voltando/coletando/andando = ocupada
+}
 var RESERVA_EXPL = 0;        // energia que sempre fica sobrando (margem de segurança)
 var explPendente = false;     // ficou missão para trás por falta de energia
 function exploracao() {
@@ -2901,6 +2913,14 @@ function exploracao() {
       }
       if (!rb) { sairDasTelas(); garantirMapa(); return "falhou: não apareceu ACALMAR" + (feitas ? " (fiz " + feitas + ")" : ""); }
     } else {
+      // Espadas amarelas é a ÚNICA missão que usa tropa (a tropa 1). Só faz se ela estiver livre;
+      // se estiver ocupada (ex.: num comício), deixa para depois e faz as outras missões.
+      if (!tropa1LivreNoMapa()) {
+        explPendente = true;
+        log("Exploração: espadas amarelas, mas a tropa 1 está ocupada (ex.: comício). Deixo para depois.");
+        sairDasTelas(); garantirMapa();
+        return (feitas ? "OK: fiz " + feitas + " missão(ões)" : "tem missão") + (coletas ? ", coletei " + coletas : "") + "; espadas: tropa 1 ocupada, deixo para depois";
+      }
       log("Exploração: missão das espadas amarelas");
       var re = espadasMissao(esp);
       if (re == "sem_energia") {
@@ -3210,6 +3230,7 @@ function bot() {
         var rx = rodar("Exploração", exploracao) || "";
         // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
         if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
+        else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
         else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
