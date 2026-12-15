@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-29";
+var VERSAO_SCRIPT = "boom-30";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -184,14 +184,10 @@ function escolherNaJanela(n) {
       }
     } finally { img.recycle(); }
     if (ops.length >= 2) {
-      var com = null, sem = null;
-      for (var k = 0; k < ops.length; k++) {
-        if (ops[k].am >= 5 && (!com || ops[k].am > com.am)) com = ops[k];
-        if (ops[k].am < 5 && !sem) sem = ops[k];
-      }
-      var o = n == 2 ? com : sem;
-      if (!o) { hist("Janela \"Selecionar app\": não consegui ver qual ícone tem a bolinha amarela (" + ops.map(function (q) { return q.am; }).join(", ") + " pontos)"); return false; }
-      hist("Janela \"Selecionar app\": escolhi o Clone App " + (n == 2 ? "com a bolinha amarela" : "sem bolinha"));
+      // ordena pelos pontos amarelos (desempate pela posição x: o da direita costuma ser o do app duplo)
+      ops.sort(function (a, b) { return (a.am - b.am) || (a.x - b.x); });
+      var o = n == 2 ? ops[ops.length - 1] : ops[0];   // Clone 2 = mais amarelo (ou mais à direita); Clone 1 = menos
+      hist("Janela \"Selecionar app\": " + ops.map(function (q) { return Math.round(q.x) + "(" + q.am + "pts)"; }).join(" , ") + " → escolhi o Clone " + n + (n == 2 ? " (com bolinha)" : " (sem bolinha)"));
       toca(o.x, o.y - 45);   // toca no ícone (acima do nome)
       dorme(2500);
       return true;
@@ -205,17 +201,17 @@ function escolherNaJanela(n) {
 function abrirClone(n) {
   status("Abrindo o Clone " + n + "...");
   hist("Abrindo o Clone " + n + (n == 1 ? " (Clone App normal)" : " (Clone App do segundo app da Xiaomi)"));
-  // Abre direto o Clone App do perfil certo (a janela "Selecionar app" não aparece na captura, então não dá para tocar nela)
+  app.launch(PACOTE_CLONE);
+  dorme(1500);
+  // A Xiaomi mostra a janela "Selecionar app": toca no Clone App certo (sem bolinha = 1, com bolinha = 2)
+  if (escolherNaJanela(n)) return true;
+  // Reserva: se não apareceu a janela, tenta abrir direto pelo perfil (app novo)
   if (app.abrirCloneApp) {
     var r0 = app.abrirCloneApp(PACOTE_CLONE, n);
     log("(abrir Clone " + n + " direto: " + r0 + ")");
     if (r0.indexOf("ok") == 0) { dorme(2500); return true; }
-    hist("Não consegui abrir o Clone " + n + " direto: " + r0);
+    hist("Não consegui abrir o Clone " + n + ": " + r0);
   }
-  // Jeito antigo (app sem a função nova): tenta pela janela "Selecionar app"
-  app.launch(PACOTE_CLONE);
-  dorme(1200);
-  if (escolherNaJanela(n)) return true;
   if (n == 1) return true;
   // Clone 2 sem a janela: tenta abrir direto no segundo app
   var r = app.abrirClonado ? app.abrirClonado(PACOTE_CLONE) : "nao (app antigo)";
