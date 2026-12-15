@@ -2751,9 +2751,22 @@ function espadasMissao(p) {
   esperarRetornoTropa1Expl();
   return true;
 }
+// Janela "Há múltiplos eventos de exploração concluídos. Resgatar todas de uma vez?":
+// marca "Não me lembrar novamente hoje" e toca em RESGATAR TUDO. Devolve true se tratou.
+function resgatarTudoSeAparecer() {
+  var im = tela();
+  var txt = lerTexto(im, [600, 300, 1200, 620], 2).toUpperCase();
+  im.recycle();
+  if (txt.indexOf("RESGATAR TUDO") < 0 && txt.indexOf("RECOMPENSAS DE UMA") < 0 && !/M.LTIPLOS EVENTOS/.test(txt)) return false;
+  log("Exploração: janela 'Resgatar tudo' — marco 'não lembrar hoje' e resgato tudo");
+  toca(real([681, 532])); espera(400, 700);    // caixinha "Não me lembrar novamente hoje"
+  toca(real([945, 714])); espera(2200, 3000);   // botão RESGATAR TUDO
+  return true;
+}
 function coletarProntas() {
   var n = 0;
   for (var i = 0; i < 8; i++) {
+    if (resgatarTudoSeAparecer()) { n++; esperaAchar("missoes", 4); continue; }   // já pode aparecer a janela de "resgatar tudo"
     var im = tela(), R = [392, 150, 1048, 650];
     var p = achaEmImg(im, "maook", R) || achaEmImg(im, "balaook", R) || achaEmImg(im, "pergok", R) || achaEmImg(im, "espadasok", R);
     im.recycle();
@@ -2762,6 +2775,7 @@ function coletarProntas() {
     toca(real(p));
     espera(2000, 2800);
     if (!esperaAchar("missoes", 4)) {
+      if (resgatarTudoSeAparecer()) { n++; esperaAchar("missoes", 4); continue; }   // a janela apareceu depois de tocar
       telaDesconhecida("Exploração: depois de coletar apareceu uma tela que eu não conheço");
       return n;
     }
