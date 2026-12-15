@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-43";
+var VERSAO_SCRIPT = "boom-44";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -745,7 +745,7 @@ function acharTracinhos(img) {
 // o texto mais de baixo (na conversa, a opção já escolhida pode ficar repetida mais em cima)
 function achaUltimo(L, re) { var m = null; for (var i = 0; i < L.length; i++) if (re.test(L[i].t) && (!m || L[i].y > m.y)) m = L[i]; return m; }
 var RE_SUP = {
-  mensagem: /deixe\s+(sua|uma)\s+mensagem/i,
+  mensagem: /deixe\s+(a\s+)?(sua|uma)\s+mensagem/i,
   acesso: /acesso\s+.{0,3}\s*conta.*supercell/i,   // com "Supercell": a central de ajuda pode ter outros textos de "acesso à conta"
   usei: /conta\s+que\s+(eu\s+)?usei/i,
   continuar: /^\W*continuar\W*$/i,
@@ -897,13 +897,14 @@ function bot() {
       }
       var segue = true;
       if (/^Sim/i.test(String(r))) {
+        // o passo a passo de excluir os códigos ainda não foi ensinado: para aqui, sem seguir para o suporte
         etapa("cod1", "fazendo");
-        // o bot ainda não sabe excluir os códigos: espera você fazer na mão
-        var feitoCod = perguntar("Exclua os 3 códigos na mão (ou pelo \"controlar\"), volte para a tela \"Proteção da conta\" e toque em Pronto.", ["Pronto", "Parar"]);
-        segue = /Pronto/i.test(String(feitoCod));
-        if (segue) { etapa("cod1", "feito", "na mão"); etapa("cod2", "feito", "na mão"); etapa("cod3", "feito", "na mão"); }
+        salvarTelaDesconhecida("excluir códigos: tela de onde começa", lerTela());
+        hist("Ainda não sei excluir os códigos: falta me ensinar essa parte. Parei aqui, sem mexer em nada.");
+        segue = false;
       } else { etapa("cod1", "pulado"); etapa("cod2", "pulado"); etapa("cod3", "pulado"); }
-      if (!segue || !suporte()) errarAtual("não deu (veja o histórico)");
+      if (!segue) errarAtual("falta ensinar ao bot");
+      else if (!suporte()) errarAtual("não deu (veja o histórico)");
       else hist("Parei aqui: me ensine o que fazer depois de \"Eu ativei por conta própria\".");
     }
     concluir();
