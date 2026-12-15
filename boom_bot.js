@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-35";
+var VERSAO_SCRIPT = "boom-36";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -14,6 +14,35 @@ var rodando = false, botThread = null;
 
 function log(m) { console.log(m); }
 function hist(m) { try { if (app.historico) { app.historico(m); return; } } catch (e) {} console.log(m); }
+
+// ---------------- telas desconhecidas (igual ao AoE) ----------------
+// Se o bot ficar parado na mesma tela por muito tempo, salva um print em Download/boom_bot/telas
+// e anota em telas.txt. Depois você me manda os prints e eu ensino o que fazer em cada tela.
+var PASTA_BOOM = "/sdcard/Download/boom_bot/telas/";
+var LIMITE_TRAVA = 30000;   // 30 s parado na mesma tela
+var travaInfo = { ass: "", desde: 0, salvou: false };
+function salvarTelaDesconhecida(tag, L) {
+  try {
+    files.ensureDir(PASTA_BOOM);
+    var n = (store.get("telaNumBoom", 0) || 0) + 1; store.put("telaNumBoom", n);
+    var num = ("00" + n).slice(-3);
+    var foto = "tela_" + num + ".jpg";
+    try { var img = tela(); images.save(img, PASTA_BOOM + foto, "jpg", 85); img.recycle(); }
+    catch (e) { foto = "(sem print: " + e + ")"; }
+    var txt = "Tela nº " + num + "  [" + tag + "]\n  Textos: " +
+      L.slice(0, 16).map(function (o) { return o.t; }).join(" | ") + "\n  Print: " + foto + "\n\n";
+    try { files.append(PASTA_BOOM + "telas.txt", txt); } catch (e) {}
+    hist("⚠ Tela desconhecida nº " + num + " (" + tag + "): print salvo em Download/boom_bot/telas");
+    // guarda as 100 mais recentes
+    try { var lista = files.listDir(PASTA_BOOM, function (x) { return x.indexOf("tela_") == 0; }); lista.sort(); for (var i = 0; i < lista.length - 100; i++) files.remove(PASTA_BOOM + lista[i]); } catch (e) {}
+  } catch (e) { hist("Não consegui salvar a tela desconhecida: " + e); }
+}
+// Chamar no "esperando" dos loops: se a tela não mudar por LIMITE_TRAVA, salva uma vez.
+function checarTravado(tag, L) {
+  var ass = tag + "|" + L.slice(0, 8).map(function (o) { return o.t; }).join("|");
+  if (travaInfo.ass !== ass) { travaInfo.ass = ass; travaInfo.desde = Date.now(); travaInfo.salvou = false; return; }
+  if (!travaInfo.salvou && Date.now() - travaInfo.desde > LIMITE_TRAVA) { travaInfo.salvou = true; salvarTelaDesconhecida(tag, L); }
+}
 function pararAgora() {
   if (rodando) return;
   try { if (botThread && java.lang.Thread.currentThread().equals(botThread)) throw "parado"; } catch (e) { if (e === "parado") throw e; }
@@ -424,6 +453,7 @@ function comecoDoJogo() {
       return false;
     }
     if (Date.now() - ultimoAviso > 15000 && Date.now() - ultimaAcao > 10000) { ultimoAviso = Date.now(); log("(esperando... textos: " + L.slice(0, 8).map(function (o) { return o.t; }).join(" | ") + ")"); }
+    checarTravado("começo do jogo", L);
     dorme(350);
   }
   return false;
@@ -551,6 +581,7 @@ function logar() {
     if (feito) { log("Login: " + feito); continue; }
     var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
     if (tx != ultimo) { ultimo = tx; log("(login: esperando... textos: " + tx + ")"); }
+    checarTravado("login", L);
     dorme(350);
   }
   if (rodando) hist("Login: demorou demais (10 min). Parei.");
@@ -611,6 +642,7 @@ function proteçao() {
     if (feito) { log("Proteção: " + feito); continue; }
     var tx = L.slice(0, 10).map(function (o) { return o.t; }).join(" | ");
     if (tx != ultimo) { ultimo = tx; log("(proteção: esperando... " + tx + ")"); }
+    checarTravado("proteção", L);
     dorme(350);
   }
   if (rodando) hist("Proteção: demorou demais. Parei.");
