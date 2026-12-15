@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-41";
+var VERSAO_SCRIPT = "boom-42";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -63,7 +63,7 @@ function codigosDoPainel() { try { return separarCodigos(String(__n.codigosPaine
 // ---------------- perguntas adiantadas (e-mail e código) ----------------
 // Ficam abertas no painel enquanto o bot trabalha; você responde quando quiser.
 // Depois do e-mail, já abre a do código.
-var PEND = null, RESP = { email: "", codigo: "" };
+var PEND = null, RESP = { email: "", codigo: "", ultimos4: "" };
 function abrirPend(tipo, texto) {
   try { PEND = { tipo: tipo, texto: texto, id: String(__n.perguntaAbrir(texto, "[]", "texto")) }; } catch (e) { PEND = null; log("Painel antigo: não deu para perguntar adiantado (" + e + ")"); }
 }
@@ -185,6 +185,20 @@ function perguntar(texto, opcoes) {
   var guardada = PEND; PEND = null;          // a pergunta adiantada sai do painel enquanto esta é respondida...
   try { return app.perguntar(texto, opcoes, pararAgora); }
   finally { if (guardada) abrirPend(guardada.tipo, guardada.texto); }   // ...e volta depois
+}
+// pergunta de texto livre (ex.: os 4 últimos dígitos do número)
+function perguntarTexto(texto) {
+  status("Esperando sua resposta no painel...");
+  var guardada = PEND; PEND = null;
+  try {
+    var id = String(__n.perguntaAbrir(texto, "[]", "texto")), r = null;
+    while (rodando) {
+      try { r = __n.perguntaResposta(id); } catch (e) {}
+      if (r !== null && r !== undefined) { try { __n.perguntaFechar(); } catch (e) {} return String(r).trim(); }
+      dorme(250);
+    }
+    return "";
+  } finally { if (guardada) abrirPend(guardada.tipo, guardada.texto); }
 }
 
 // Conta os pontos amarelos (a bolinha do "segundo app" da Xiaomi) no canto de baixo à esquerda do ícone, acima do nome
@@ -368,7 +382,7 @@ function prepararBoomBeach() {
     var r2 = perguntar("Clone " + n + ": o Boom Beach já foi usado " + usos + " de " + MAX_USOS + " vezes.\nUsar o mesmo ou criar um novo?", ["O mesmo", "Novo"]);
     novo = /novo/i.test(r2);
   }
-  RESP = { email: "", codigo: "" };
+  RESP = { email: "", codigo: "", ultimos4: "" };
   abrirPend("email", "E-mail para logar na conta (Supercell ID):\n(pode responder já; o bot continua trabalhando)");
   if (novo) {
     if (bb && !excluirBoomBeach(bb)) return false;
@@ -606,8 +620,8 @@ function proteçao() {
   // fase: "jogo" (chegar até o Supercell ID) → "painel" (toquei no Sim, esperando o painel da conta) → "config" (toquei na engrenagem do painel, procurando a Proteção)
   // As Configurações do jogo podem continuar visíveis atrás do painel: por isso, nas fases painel/config, não toca em mais nada do jogo.
   var fase = "jogo", desde = 0, fim = 0, ultimo = "";
-  var confirmou = false, nSim = 0, nGear = 0, nJogo = 0, nBalao = 0, rolou = 0, rolouProt = 0, voltas = 0;
-  function zerar() { fase = "jogo"; nSim = nGear = nJogo = nBalao = rolou = rolouProt = voltas = 0; fim = Date.now() + 120000; }
+  var confirmou = false, nSim = 0, nGear = 0, nJogo = 0, nBalao = 0, rolou = 0, rolouProt = 0, voltas = 0, bestRest = null, bestNum = null;
+  function zerar() { fase = "jogo"; nSim = nGear = nJogo = nBalao = rolou = rolouProt = voltas = 0; bestRest = null; bestNum = null; fim = Date.now() + 120000; }
   function resumo(L) { return L.slice(0, 25).map(function (o) { return o.t; }).join(" | "); }
   function rolar() { swipe(1100 * SX, 650 * SY, 1100 * SX, 470 * SY, 700); dorme(1000); }   // curtinho, para não passar da Proteção
   // travou: salva o print e pergunta no painel, em vez de ficar repetindo toque
@@ -627,14 +641,18 @@ function proteçao() {
     // 1) já estamos na tela de proteção?
     if (achaTexto(L, /Prote..o da conta/i) || achaTexto(L, /recupera..o restantes/i) || achaTexto(L, /restantes?\s*:?\s*\d/i)) {
       var p = lerProtecao(L);
-      if (p.rest === null) {   // rola para baixo dentro do painel do ID (lado direito)
-        if (++rolouProt > 8) { if (ajuda("não achei os códigos restantes", L)) continue; return null; }
-        log("Proteção: rolando até os códigos restantes"); rolar(); continue;
+      if (p.rest !== null) bestRest = p.rest;
+      if (p.num !== null) bestNum = p.num;
+      // o "Número: +...****" costuma ficar cortado embaixo: rola um pouco para lê-lo também
+      if ((bestRest === null || bestNum === null) && rolouProt < 6) {
+        rolouProt++; log("Proteção: rolando para ler restantes/número (" + rolouProt + ")"); rolar(); continue;
       }
-      hist("Proteção: códigos restantes = " + p.rest + (p.num ? ", número " + p.num : ""));
-      etapa("protecao", "feito", p.rest + " código(s)" + (p.num ? " · " + p.num : ""));
-      store.put("protecao", p);
-      return p;
+      if (bestRest === null) { if (ajuda("não achei os códigos restantes", L)) continue; return null; }
+      var pf = { rest: bestRest, num: bestNum };
+      hist("Proteção: códigos restantes = " + pf.rest + (pf.num ? ", número " + pf.num : " (número não lido)"));
+      etapa("protecao", "feito", pf.rest + " código(s)" + (pf.num ? " · " + pf.num : ""));
+      store.put("protecao", pf);
+      return pf;
     }
     // 2) confirmação do login
     if (!confirmou && (t = achaTexto(L, /SIM,?\s*INICIAR/i))) {
@@ -732,10 +750,24 @@ function bot() {
       else { p = proteçao(); if (!p) errarAtual("não deu (veja o histórico)"); }
     }
     if (p) {
-      var q = (p.num ? ", número " + p.num : "");
-      var r = perguntar("Códigos de recuperação restantes: " + p.rest + q + ".\nQueimar os 3 códigos?", ["Sim, queimar os 3", "Não"]);
+      var numTxt = p.num ? p.num : "(não consegui ler)";
+      var r = perguntar("Proteção da conta:\n• Códigos restantes: " + p.rest + "\n• Número: " + numTxt + "\n\nExcluir os 3 códigos?", ["Sim, excluir os 3", "Não"]);
       hist("Você escolheu: " + r);
-      hist("Parei aqui: me ensine o que fazer no \"" + r + "\".");
+      // sempre pede os 4 últimos dígitos do número (vão ser necessários mais pra frente)
+      var d4 = "";
+      while (rodando) {
+        var resp = perguntarTexto("Número da conta: " + numTxt + "\nDigite os 4 ÚLTIMOS dígitos desse número (os que aparecem como ****):");
+        var so = String(resp).replace(/\D/g, "");
+        if (so.length == 4) { d4 = so; break; }
+        if (!rodando) break;
+        toast("Preciso de 4 números");
+      }
+      if (d4) {
+        RESP.ultimos4 = d4; store.put("ultimos4", d4);
+        var completo = p.num ? p.num.replace(/\*+/g, d4) : "****" + d4;
+        hist("4 últimos dígitos: " + d4 + "  ·  número completo: " + completo);
+      }
+      hist("Parei aqui: me ensine o que fazer agora (excluir os códigos / trocar e-mail).");
     }
     concluir();
   } catch (e) {
