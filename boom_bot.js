@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-44";
+var VERSAO_SCRIPT = "boom-45";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -713,9 +713,8 @@ function proteçao() {
   return null;
 }
 
-// ---------------- suporte: proteção → voltar → X → Ajuda → 3 tracinhos → Deixe sua mensagem → opções ----------------
-var VOLTAR_PAINEL = [983, 74];                          // setinha de voltar: mesmo canto da engrenagem do painel do ID
-var X_PAINEL = [[1400, 74], [1380, 74], [925, 73]];     // X (lado contrário da engrenagem); o último é logo fora do painel, que também fecha
+// ---------------- suporte: proteção → X → Ajuda → 3 tracinhos → Deixe sua mensagem → opções ----------------
+var X_PAINEL = [[1394, 74], [1394, 74], [925, 73]];     // X do painel do ID (medido no print); o último é logo fora do painel, que também fecha
 // Acha o botão de 3 tracinhos na faixa de cima: 3 barras horizontais iguais, uma embaixo da outra
 function acharTracinhos(img) {
   var ALT = 170, PASSO = 5, seg = null;
@@ -751,7 +750,7 @@ var RE_SUP = {
   continuar: /^\W*continuar\W*$/i,
   ativei: /ativei\s+por\s+conta/i
 };
-function suporte() {
+function suporte(avisoCod) {
   etapa("suporte", "fazendo");
   function resumo(L) { return L.slice(0, 25).map(function (o) { return o.t; }).join(" | "); }
   function travei(motivo, oQue) {
@@ -761,8 +760,8 @@ function suporte() {
     var r = perguntar("Travei no suporte (" + motivo + ").\n" + oQue + " (na mão ou pelo \"controlar\") e toque em Pronto, que eu continuo daí.", ["Pronto", "Parar"]);
     return /Pronto/i.test(String(r));
   }
-  var nVoltar = 0, nX = 0, nAjuda = 0, nMenu = 0, nJogo = 0, desdeAjuda = 0, fim = Date.now() + 120000;
-  function zerar() { nVoltar = nX = nAjuda = nMenu = nJogo = 0; fim = Date.now() + 120000; }
+  var nX = 0, nAjuda = 0, nMenu = 0, nJogo = 0, desdeAjuda = 0, fim = Date.now() + 120000;
+  function zerar() { nX = nAjuda = nMenu = nJogo = 0; fim = Date.now() + 120000; }
   // Parte 1: até aparecer "Deixe sua mensagem" (ou já as opções da conversa)
   while (rodando) {
     var img = tela(), L = textos(img), tr = null, t;
@@ -773,12 +772,9 @@ function suporte() {
     if (achaTexto(L, RE_SUP.mensagem) || achaTexto(L, RE_SUP.acesso) || achaTexto(L, RE_SUP.usei) || achaTexto(L, RE_SUP.ativei)) break;
     var erro = null, manda = "";
     if (Date.now() > fim) { erro = "demorou demais"; manda = "Deixe na tela com o botão azul \"Deixe sua mensagem\""; }
-    else if (noPainel) {
+    else if (noPainel || naProtecao) {   // o X fecha tudo direto, sem precisar da setinha de voltar
       if (nX >= X_PAINEL.length) { erro = "o X do painel não fechou"; manda = "Feche o painel do Supercell ID"; }
       else { var q = X_PAINEL[nX++]; log("Suporte: X do painel (" + nX + ")"); toca(q[0], q[1]); dorme(2000); continue; }
-    } else if (naProtecao) {
-      if (++nVoltar > 4) { erro = "a setinha de voltar não funcionou"; manda = "Volte para a página que tem a engrenagem"; }
-      else { log("Suporte: setinha de voltar (" + nVoltar + ")"); toca(VOLTAR_PAINEL[0], VOLTAR_PAINEL[1]); dorme(2000); continue; }
     } else if (configJogo) {
       t = achaTexto(L, /^Ajuda$/i);
       if (!t || ++nAjuda > 3) { erro = t ? "o botão Ajuda não abriu" : "não achei o botão Ajuda"; manda = "Toque no botão azul Ajuda"; desdeAjuda = Date.now(); }
@@ -821,7 +817,7 @@ function suporte() {
   }
   if (!rodando) return false;
   // Esta é uma declaração ao suporte e não dá para desfazer: confirma no painel, conta por conta
-  var r = perguntar("O suporte quer saber quem ativou a proteção desta conta.\nFoi você mesmo que ativou?", ["Sim, eu ativei", "Não fui eu"]);
+  var r = perguntar((avisoCod ? avisoCod + "\n\n" : "") + "O suporte quer saber quem ativou a proteção desta conta.\nFoi você mesmo que ativou?", ["Sim, eu ativei", "Não fui eu"]);
   hist("Quem ativou a proteção: " + r);
   if (!/^Sim/i.test(String(r))) { hist("Suporte: parei nas opções, sem responder."); return false; }
   while (rodando) {
@@ -895,19 +891,17 @@ function bot() {
         var completo = p.num ? p.num.replace(/\*+/g, d4) : "****" + d4;
         hist("4 últimos dígitos: " + d4 + "  ·  número completo: " + completo);
       }
-      var segue = true;
+      var avisoCod = "";
       if (/^Sim/i.test(String(r))) {
-        // o passo a passo de excluir os códigos ainda não foi ensinado: para aqui, sem seguir para o suporte
-        etapa("cod1", "fazendo");
-        salvarTelaDesconhecida("excluir códigos: tela de onde começa", lerTela());
-        hist("Ainda não sei excluir os códigos: falta me ensinar essa parte. Parei aqui, sem mexer em nada.");
-        segue = false;
+        // o passo a passo de excluir os códigos ainda não foi ensinado: segue para o suporte e avisa antes da última resposta
+        etapa("cod1", "pulado", "falta ensinar"); etapa("cod2", "pulado", "falta ensinar"); etapa("cod3", "pulado", "falta ensinar");
+        hist("⚠ Os 3 códigos NÃO foram excluídos: essa parte ainda falta me ensinar. Seguindo para o suporte.");
+        avisoCod = "⚠ ATENÇÃO: os 3 códigos ainda NÃO foram excluídos.";
       } else { etapa("cod1", "pulado"); etapa("cod2", "pulado"); etapa("cod3", "pulado"); }
-      if (!segue) errarAtual("falta ensinar ao bot");
-      else if (!suporte()) errarAtual("não deu (veja o histórico)");
+      if (!suporte(avisoCod)) errarAtual("não deu (veja o histórico)");
       else hist("Parei aqui: me ensine o que fazer depois de \"Eu ativei por conta própria\".");
     }
-    concluir();
+    // "O suporte deu certo?" (concluir) só volta quando o passo a passo estiver completo até o fim
   } catch (e) {
     if (String(e).indexOf("parado") < 0) { hist("Erro: " + e); errarAtual("erro"); }
     else { hist("Parado por você"); errarAtual("parado"); }
