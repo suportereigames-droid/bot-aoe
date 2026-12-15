@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-40";
+var VERSAO_SCRIPT = "boom-41";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -590,7 +590,7 @@ function logar() {
 
 // ---------------- depois do login: confirmar, abrir proteção, ler códigos restantes ----------------
 var GEAR_JOGO = [58, 176];       // engrenagem do jogo (abaixo do perfil)
-var GEAR_PAINEL = [925, 73];     // engrenagem do painel do Supercell ID (canto de cima à esquerda)
+var GEAR_PAINEL = [983, 74];     // engrenagem do painel do Supercell ID (canto de cima à esquerda) - medido no print
 // Lê "Códigos de recuperação restantes: N" e "Número: +1332777****"
 function lerProtecao(L) {
   var rest = null, num = null;
@@ -648,6 +648,14 @@ function proteçao() {
     }
     // 4) dentro das configurações do ID: só rola procurando a Proteção
     if (fase == "config" || achaTexto(L, /Alternar conta/i)) {
+      // se caí nas Configurações do JOGO (Música/Efeitos/Jogabilidade) e não nas do ID, a engrenagem não pegou: reabre pelo Supercell ID
+      var ehConfigJogo = (achaTexto(L, /Efeitos sonoros/i) || achaTexto(L, /M.sica/i) || achaTexto(L, /Op..es de jogabilidade/i))
+                         && !achaTexto(L, /Alternar conta/i) && !achaTexto(L, /Prote..o da conta/i);
+      if (ehConfigJogo) {
+        if (++voltas >= 3) { if (ajuda("a engrenagem não abriu o painel do ID", L)) continue; return null; }
+        hist("Proteção: caí nas Configurações do jogo (a engrenagem não pegou). Reabrindo pelo Supercell ID.");
+        fase = "jogo"; rolou = 0; nGear = 0; continue;
+      }
       fase = "config";
       if (rolou == 0) hist("Proteção: abri as configurações do ID. Textos: " + resumo(L));
       if (++rolou <= 8) { log("Proteção: procurando \"Proteção da conta\" (" + rolou + ")"); rolar(); continue; }
