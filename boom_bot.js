@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-30";
+var VERSAO_SCRIPT = "boom-31";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -653,6 +653,8 @@ function bot() {
 }
 
 // ---------------- janela (bolinha + painel) ----------------
+// Fecha qualquer bolha/janela de uma execução anterior que tenha ficado na tela (evita 2 bolhas)
+try { floaty.closeAll(); } catch (e) {}
 var bolha = floaty.rawWindow('<frame><button id="b" text="BB ▶" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CC1565C0" visibility="gone"/><button id="bR" text="BB ■" w="58" h="58" textSize="12sp" textStyle="bold" textColor="#FFFFFF" bg="#CCC62828"/></frame>');
 var painel = floaty.rawWindow('<frame><card id="cartao" w="420" cardCornerRadius="14dp" cardBackgroundColor="#F7FFFFFF" cardElevation="12dp"><vertical padding="14 8">' +
   '<text text="Suporte Boom Beach · responda as perguntas no painel" textSize="14sp" textStyle="bold" textColor="#1565C0"/>' +
