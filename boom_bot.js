@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-36";
+var VERSAO_SCRIPT = "boom-37";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -669,22 +669,30 @@ function bot() {
   try {
     hist("===== Suporte Boom Beach iniciado (" + VERSAO_SCRIPT + ") =====");
     cloneAtual = 0; zerarEtapas();
-    if (!prepararBoomBeach()) errarAtual("não deu (veja o histórico)");
-    else {
+    // De onde começar? (para testar sem refazer login toda vez numa conta já logada)
+    var de = perguntar("De onde começar?", ["Do começo (abrir clone + login)", "Já está logado: ir direto para a proteção/códigos"]);
+    var soProtecao = /proteç|proteÇ|logado|direto/i.test(de);
+    var p = null;
+    if (soProtecao) {
+      hist("Começando direto na proteção (conta já logada, jogo já aberto).");
+      cloneAtual = store.get("ultimoClone", 1) || 1;
+      etapa("clone", "pulado"); etapa("boom", "pulado"); etapa("jogo", "pulado"); etapa("inicio", "pulado"); etapa("login", "pulado");
+      p = proteçao();
+      if (!p) errarAtual("não deu (veja o histórico)");
+    } else if (!prepararBoomBeach()) {
+      errarAtual("não deu (veja o histórico)");
+    } else {
       if (!comecoDoJogo()) errarAtual("não deu (veja o histórico)");
       else if (!logar()) errarAtual("não deu (veja o histórico)");
-      else {
-        var p = proteçao();
-        if (!p) errarAtual("não deu (veja o histórico)");
-        else {
-          var q = (p.num ? ", número " + p.num : "");
-          var r = perguntar("Logado! Códigos de recuperação restantes: " + p.rest + q + ".\nQueimar os 3 códigos?", ["Sim, queimar os 3", "Não"]);
-          hist("Você escolheu: " + r);
-          hist("Parei aqui: me ensine o que fazer no \"" + r + "\".");
-        }
-      }
-      concluir();
+      else { p = proteçao(); if (!p) errarAtual("não deu (veja o histórico)"); }
     }
+    if (p) {
+      var q = (p.num ? ", número " + p.num : "");
+      var r = perguntar("Códigos de recuperação restantes: " + p.rest + q + ".\nQueimar os 3 códigos?", ["Sim, queimar os 3", "Não"]);
+      hist("Você escolheu: " + r);
+      hist("Parei aqui: me ensine o que fazer no \"" + r + "\".");
+    }
+    concluir();
   } catch (e) {
     if (String(e).indexOf("parado") < 0) { hist("Erro: " + e); errarAtual("erro"); }
     else { hist("Parado por você"); errarAtual("parado"); }
