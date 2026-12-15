@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-34";
+var VERSAO_SCRIPT = "boom-35";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -445,8 +445,13 @@ function logar() {
   etapa("login", "fazendo");
   var email = RESP.email, fim = Date.now() + 600000, ultimo = "", tentGear = 0;
   while (rodando && Date.now() < fim) {
-    var L = lerTela(), t, feito = "";
-    if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
+    var _im = tela(), L = textos(_im), _bal = false;
+    try { _bal = eBalao(_im, L); } finally { _im.recycle(); }
+    var t, feito = "";
+    // Balão de conversa aparece no mapa e cobre a engrenagem: fecha tocando num canto vazio e segue.
+    if (_bal && !achaTexto(L, /Insira o c.digo/i) && !achaTexto(L, /Inicie sess/i) && !achaTexto(L, /INICIAR SESS/i) && !achaTexto(L, /MEUS JOGOS/i) && !achaTexto(L, /Efeitos sonoros/i)) {
+      toca(1100, 150); feito = "balão: fechei para ver a engrenagem"; tentGear = 0; dorme(900);
+    } else if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
       if (!RESP.codigo) abrirPend("codigo", "Chegou na tela do código. Digite o código de 6 números que chegou em " + email + ":");
       var cod = esperarResp("codigo");
       if (!cod) return false;
@@ -540,7 +545,7 @@ function logar() {
       if (botao) { toca(botao.x, botao.y); feito = "Configurações: Supercell ID (Não)"; }
       else if (sid) { toca(sid.x, sid.y + 40); feito = "Configurações: botão abaixo de Supercell ID"; }
       dorme(2500);
-    } else if (tentGear < 4) {
+    } else if (tentGear < 10) {
       tentGear++; toca(ENGRENAGEM[0], ENGRENAGEM[1]); feito = "engrenagem"; dorme(2000);
     }
     if (feito) { log("Login: " + feito); continue; }
