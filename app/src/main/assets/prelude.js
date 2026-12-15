@@ -93,6 +93,7 @@ var app = {
   },
   progresso: function (lista) { try { __n.progresso(JSON.stringify(lista)); } catch (e) {} },
   abrirClonado: function (p) { return __s(__n.abrirClonado(__s(p))); },
+  abrirCloneApp: function (p, n) { return __s(__n.abrirCloneApp(__s(p), n | 0)); },
   inicio: function () { try { return !!__n.inicio(); } catch (e) { return false; } },
   historico: function (s) { __n.historico(__s(s)); },
   pacoteNaFrente: function () { try { return __s(__n.pkg()); } catch (e) { return ""; } }

@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-28";
+var VERSAO_SCRIPT = "boom-29";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -205,6 +205,14 @@ function escolherNaJanela(n) {
 function abrirClone(n) {
   status("Abrindo o Clone " + n + "...");
   hist("Abrindo o Clone " + n + (n == 1 ? " (Clone App normal)" : " (Clone App do segundo app da Xiaomi)"));
+  // Abre direto o Clone App do perfil certo (a janela "Selecionar app" não aparece na captura, então não dá para tocar nela)
+  if (app.abrirCloneApp) {
+    var r0 = app.abrirCloneApp(PACOTE_CLONE, n);
+    log("(abrir Clone " + n + " direto: " + r0 + ")");
+    if (r0.indexOf("ok") == 0) { dorme(2500); return true; }
+    hist("Não consegui abrir o Clone " + n + " direto: " + r0);
+  }
+  // Jeito antigo (app sem a função nova): tenta pela janela "Selecionar app"
   app.launch(PACOTE_CLONE);
   dorme(1200);
   if (escolherNaJanela(n)) return true;

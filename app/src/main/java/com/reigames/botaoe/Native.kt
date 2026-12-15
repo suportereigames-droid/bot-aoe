@@ -164,6 +164,27 @@ class Native(private val rt: Runtime) {
         } catch (e: Exception) { info.append(" erro $e") }
         return "nao $info"
     }
+    /** Abre o Clone App no perfil certo, SEM a janela "Selecionar app" (que não aparece na captura).
+     *  n==1 = perfil principal (Clone 1); n==2 = o segundo espaço / app duplo (Clone 2). */
+    fun abrirCloneApp(p: String, n: Int): String {
+        val la = c.getSystemService(Context.LAUNCHER_APPS_SERVICE) as android.content.pm.LauncherApps
+        val eu = android.os.Process.myUserHandle()
+        val info = StringBuilder()
+        try {
+            val perfis = la.profiles
+            info.append("perfis: ${perfis.size}")
+            // perfil principal primeiro, depois os outros (ordem estável)
+            val ordem = ArrayList<android.os.UserHandle>()
+            ordem.add(eu); for (u in perfis) if (u != eu) ordem.add(u)
+            val idx = if (n <= 1) 0 else 1
+            if (idx >= ordem.size) return "nao (só tem ${ordem.size} perfil) $info"
+            val u = ordem[idx]
+            val acts = try { la.getActivityList(p, u) } catch (e: Exception) { emptyList() }
+            info.append("; perfil $idx tem ${acts.size} ativ.")
+            if (acts.isNotEmpty()) { la.startMainActivity(acts[0].componentName, u, null, null); return "ok $info" }
+            return "nao $info"
+        } catch (e: Exception) { return "nao (erro $e) $info" }
+    }
     fun inicio(): Boolean = acc().inicio()
     fun autoIniciar(): Boolean { val a = BotService.autoIniciar; BotService.autoIniciar = false; return a }
     fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
