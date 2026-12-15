@@ -109,6 +109,18 @@ class TapService : AccessibilityService() {
             true
         } catch (e: Exception) { Log.i("Escrever (teclado) falhou: $e"); false }
     }
+    /** Apaga até n caracteres do campo que está com o cursor (para limpar as caixinhas do código). */
+    fun apagar(n: Int): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33) return false
+        return try {
+            var ic = inputMethod?.currentInputConnection
+            var t = 0
+            while (ic == null && t < 10) { Thread.sleep(100); ic = inputMethod?.currentInputConnection; t++ }
+            if (ic == null) return false
+            for (i in 0 until n) { ic.deleteSurroundingText(1, 1); Thread.sleep(40) }
+            true
+        } catch (e: Exception) { false }
+    }
     /** Último recurso: copia o texto e manda colar no campo com o cursor. */
     fun colar(texto: String): Boolean {
         return try {

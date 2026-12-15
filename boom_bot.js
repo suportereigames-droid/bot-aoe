@@ -6,7 +6,7 @@
 //  Os próximos passos (chegar na página do número, códigos, e-mail) entram
 //  conforme você for ensinando.
 // ============================================================
-var VERSAO_SCRIPT = "boom-32";
+var VERSAO_SCRIPT = "boom-33";
 console.log("Suporte Boom Beach: carregando (" + VERSAO_SCRIPT + ")");
 var PACOTE_ORIGINAL = "com.supercell.boombeach";   // o Boom Beach normal (fora do clone)
 var store = storages.create("boom_bot");
@@ -447,51 +447,56 @@ function logar() {
   while (rodando && Date.now() < fim) {
     var L = lerTela(), t, feito = "";
     if ((t = achaTexto(L, /Insira o c.digo de verifica/i))) {
-      // código: pede no painel
       if (!RESP.codigo) abrirPend("codigo", "Chegou na tela do código. Digite o código de 6 números que chegou em " + email + ":");
       var cod = esperarResp("codigo");
       if (!cod) return false;
-      hist("Código: digitando " + cod);
       var v = achaTexto(L, /^VOLTAR$/i);
       if (!v) { var r0 = esperarTexto(/^VOLTAR$/i, 5000); v = r0 && r0.t; }
       if (!v) { hist("Login: não achei as caixinhas do código"); return false; }
-      // Toca em cada caixinha, espera o cursor abrir e digita o número dela (tenta 2x por caixa).
-      var todasOk = true;
-      for (var i = 0; i < 6; i++) {
-        toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(600);
-        var okd = escrever(cod.charAt(i), false);
-        if (!okd) { dorme(400); toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(500); okd = escrever(cod.charAt(i), false); }
-        if (!okd) todasOk = false;
-        dorme(300);
-      }
-      // depois do último número o teclado fecha sozinho; espera ele sair
-      dorme(1200);
-      // só pede ajuda se a digitação claramente falhou (confere as caixinhas só nesse caso)
-      if (!todasOk) {
-        var Ld = lerTela(), achados = "";
-        for (var q2 = 0; q2 < Ld.length; q2++) if (Math.abs(Ld[q2].y - (v.y + CAIXAS_DY)) < 30) achados += Ld[q2].t.replace(/\D/g, "");
-        if (achados.length < 6) {
-          hist("Login: as caixinhas do código não ficaram completas (li \"" + achados + "\")");
-          perguntar("Não consegui digitar o código. Digite " + cod + " nas caixinhas do tablet e depois toque em Pronto.", ["Pronto"]);
+      // Tenta o código até 5 vezes. Se der erro (código errado/incompleto), limpa e pede outro, sem reiniciar.
+      for (var tentCod = 0; tentCod < 5; tentCod++) {
+        hist("Código: digitando " + cod);
+        for (var i = 0; i < 6; i++) {
+          toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(600);
+          var okd = escrever(cod.charAt(i), false);
+          if (!okd) { dorme(400); toca(v.x + CAIXAS_DX[i], v.y + CAIXAS_DY); dorme(500); escrever(cod.charAt(i), false); }
+          dorme(300);
         }
+        dorme(1000);
+        // toca em ENVIAR (nunca no VOLTAR)
+        var env = null;
+        for (var tn = 0; tn < 6 && !env; tn++) {
+          var Le = lerTela();
+          for (var e = 0; e < Le.length; e++) if (/^\W*ENVIAR\W*$/i.test(Le[e].t) && !/MENSAGEM/i.test(Le[e].t)) env = Le[e];
+          if (!env) dorme(500);
+        }
+        if (env) { hist("Código: tocando em ENVIAR"); toca(env.x, env.y); }
+        else { hist("Código: não achei o ENVIAR; toquei à direita do VOLTAR"); toca(v.x + 360, v.y); }
+        dorme(3500);
+        // Confere o resultado
+        var Lr = lerTela();
+        var erro = achaTexto(Lr, /Preencha todos/i) || achaTexto(Lr, /^Ops/i) || achaTexto(Lr, /incorret/i) || achaTexto(Lr, /inv.lid/i) || achaTexto(Lr, /n.o confere/i) || achaTexto(Lr, /errad/i);
+        var aindaCod = achaTexto(Lr, /Insira o c.digo de verifica/i);
+        if (!erro && !aindaCod) { etapa("login", "feito", email); return true; }   // saiu da tela do código = deu certo
+        if (erro) {
+          hist("Código recusado pelo jogo (" + erro.t + "). Vou limpar e pedir outro.");
+          var okbt = achaTexto(Lr, /^OK$/i); if (okbt) { toca(okbt.x, okbt.y); dorme(1200); }
+          // limpa as caixinhas
+          toca(v.x + CAIXAS_DX[5], v.y + CAIXAS_DY); dorme(400);
+          if (!app.apagarCampo || !app.apagarCampo(8)) { for (var c2 = 5; c2 >= 0; c2--) { toca(v.x + CAIXAS_DX[c2], v.y + CAIXAS_DY); dorme(250); if (app.apagarCampo) app.apagarCampo(2); } }
+          dorme(600);
+          RESP.codigo = "";
+          abrirPend("codigo", "O código não foi aceito. Confira e digite o código de 6 números de novo (ou mande outro dos 3):");
+          cod = esperarResp("codigo");
+          if (!cod) return false;
+          continue;
+        }
+        // ainda na tela do código sem erro: o ENVIAR pode não ter pego; tenta de novo digitando por cima
+        hist("Código: ainda na tela, tento de novo");
+        if (app.apagarCampo) { toca(v.x + CAIXAS_DX[5], v.y + CAIXAS_DY); dorme(300); app.apagarCampo(8); dorme(400); }
       }
-      // Acha o botão ENVIAR (nunca o VOLTAR). Tenta algumas vezes; o teclado pode estar cobrindo.
-      var env = null;
-      for (var tn = 0; tn < 6 && !env; tn++) {
-        var Le = lerTela();
-        for (var e = 0; e < Le.length; e++) if (/^\W*ENVIAR\W*$/i.test(Le[e].t) && !/MENSAGEM/i.test(Le[e].t)) env = Le[e];
-        if (!env) dorme(500);
-      }
-      if (env) { hist("Código: tocando em ENVIAR"); toca(env.x, env.y); feito = "código: ENVIAR"; }
-      else {
-        // fallback: o ENVIAR fica à direita do VOLTAR, na mesma linha
-        hist("Código: não achei o texto ENVIAR; toquei à direita do VOLTAR");
-        toca(v.x + 360, v.y); feito = "código: ENVIAR (por posição)";
-      }
-      log("Login: " + feito);
-      dorme(3000);
-      etapa("login", "feito", email);
-      return true;
+      hist("Login: não consegui confirmar o código depois de várias tentativas. Parei.");
+      return false;
     } else if (achaTexto(L, /Inicie sess.o com o seu Supercell/i) || achaTexto(L, /endere.o de e-mail\.?$/i)) {
       if (!RESP.email && !PEND) abrirPend("email", "E-mail para logar na conta (Supercell ID):");
       email = esperarResp("email");

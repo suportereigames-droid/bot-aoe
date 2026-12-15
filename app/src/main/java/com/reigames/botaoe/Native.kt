@@ -78,6 +78,7 @@ class Native(private val rt: Runtime) {
     fun escrever(t: String): Boolean = acc().escrever(t)
     /** Escreve sem apertar Enter depois (ex.: caixinhas do código, que enviariam o formulário pela metade). */
     fun escreverSemEnter(t: String): Boolean = acc().escrever(t, false)
+    fun apagarCampo(n: Int): Boolean = acc().apagar(n)
     fun voltar(): Boolean = acc().voltar()
     /** Códigos colados no painel do computador (para o bot do suporte). */
     fun codigosPainel(): String = Painel.codigos
