@@ -2758,9 +2758,8 @@ function resgatarTudoSeAparecer() {
   var txt = lerTexto(im, [600, 300, 1200, 620], 2).toUpperCase();
   im.recycle();
   if (txt.indexOf("RESGATAR TUDO") < 0 && txt.indexOf("RECOMPENSAS DE UMA") < 0 && !/M.LTIPLOS EVENTOS/.test(txt)) return false;
-  log("Exploração: janela 'Resgatar tudo' — marco 'não lembrar hoje' e resgato tudo");
-  toca(real([681, 532])); espera(400, 700);    // caixinha "Não me lembrar novamente hoje"
-  toca(real([945, 714])); espera(2200, 3000);   // botão RESGATAR TUDO
+  log("Exploração: janela 'Resgatar tudo' — toco em RESGATAR TUDO");
+  toca(real([945, 714])); espera(2200, 3000);   // botão RESGATAR TUDO (não mexe na caixinha)
   return true;
 }
 function coletarProntas() {
