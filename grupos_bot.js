@@ -4,7 +4,7 @@
 //  Facebook, toca no campo, coloca o texto e toca em Concluir. Quem confere e toca em Postar é a pessoa.
 //  Os grupos ficam só no aparelho (não vão para o GitHub).
 // ============================================================
-var VERSAO_SCRIPT = "grupos-8";
+var VERSAO_SCRIPT = "grupos-9";
 console.log("Postar nos Grupos: carregando (" + VERSAO_SCRIPT + ")");
 var store = storages.create("grupos_bot");
 var grupos = store.get("grupos", []) || [];        // [{id, nome, url, regra, cat, feito}]
@@ -143,22 +143,27 @@ function desistir(motivo) {
 // Depois que o post está pronto, espera a pessoa tocar em Postar. Devolve "postou", "fechou" ou null.
 var GRUPO = /(^|\W)(em destaque|convidar|convidado|gerenciar|publicando|agora mesmo)(\W|$)|\d( mil| mi)? membros/;
 function esperarPostar(minha) {
-  var viu = false, fora = 0, fechando = false, ini = Date.now(), aviso = Date.now();
-  while (minha === tarefa && Date.now() - ini < 30 * 60000) {
-    sleep(1500);
+  sleep(5000);
+  if (minha !== tarefa) return null;
+  for (var tentativa = 0; tentativa < 4; tentativa++) {
     if (minha !== tarefa) return null;
-    if (noFacebook()) {
-      var L = lerTela();
-      if (ehPost(L) || ehTexto(L)) { fora = 0; fechando = false; if (ehPost(L) && !acharCampo(L)) viu = true; }
-      else if (L.some(function (o) { return /descartar|rascunho|continuar editando/.test(o.t); })) { fechando = true; fora = 0; }
-      else if (viu && (acharCampo(L) || L.some(function (o) { return GRUPO.test(o.t); }))) {
-        // voltou para a página do grupo (duas leituras seguidas)
-        if (++fora >= 2) return minha === tarefa ? (fechando ? "fechou" : "postou") : null;
-      } else fora = 0;
+    if (!noFacebook()) {
+      return "fechou";
     }
-    if (Date.now() - aviso > 120000) { aviso = Date.now(); device.vibrate(500); toast("Falta você tocar em Postar"); }
+    var tela = null;
+    try { tela = lerTela(); } catch (e) { console.log("Erro lerTela antes de postar: " + e); }
+    var btn = null;
+    try { btn = acharPostar(tela || []); } catch (e) { console.log("Erro acharPostar: " + e); }
+    if (btn && typeof btn.x === "number" && typeof btn.y === "number") {
+      console.log("Clicando em Postar em (" + Math.round(btn.x) + ", " + Math.round(btn.y) + ")" + (btn.img ? " [imagem]" : " [ocr]"));
+      try { click(Math.round(btn.x), Math.round(btn.y)); } catch (e) { console.log("Erro ao clicar em Postar: " + e); }
+      sleep(3500);
+      return minha === tarefa ? "postou" : null;
+    }
+    console.log("Botão Postar ainda não encontrado (tentativa " + (tentativa + 1) + "/4), aguardando prévia...");
+    sleep(2000);
   }
-  return null;
+  return "fechou";
 }
 function seguir(minha, g) {
   var x = esperarPostar(minha);
