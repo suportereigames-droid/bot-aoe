@@ -23,9 +23,9 @@ var PADRAO = {
   farmar: false, restMin: 3, madeira: 1, pedra: 1, ouro: 1, alimento: 1,   // nº de tropas em cada recurso (total até 4)
   comicios: false, comNivelMin: 8, vigiaSeg: 3, tempoCom: 5, distMax: 100,
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
-  ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, mEspadas: true, energiaMax: 100,
+  ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, mEspadas: true, mPatrulha: true, energiaMax: 100,
   treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
-  prints: true, energiaPerfil: true, coletarRecursos: true, patrulhas: true, teste: false,
+  prints: true, energiaPerfil: true, coletarRecursos: true, teste: false,
   tropa1: "", tropa2: "", tropa3: "", tropa4: "", tropa5: ""   // herói principal de cada tropa (sem padrão: você escolhe)
 };
 // Rostos dos heróis (como aparecem na coluna da direita do mapa). Para trocar o herói da tropa 1:
@@ -207,9 +207,6 @@ var painel = floaty.rawWindow(
           <Switch id="coletarRecursos" text="Coletar recursos da cidade (1x/dia)" textSize="15sp" textStyle="bold" layout_weight="1"/>
         </horizontal>
         <horizontal gravity="center_vertical" marginTop="4">
-          <Switch id="patrulhas" text="Exploração: patrulhas (bolinhas roxas)" textSize="15sp" textStyle="bold" layout_weight="1"/>
-        </horizontal>
-        <horizontal gravity="center_vertical" marginTop="4">
           <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
           <button id="explorarSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
@@ -219,6 +216,7 @@ var painel = floaty.rawWindow(
           <Switch id="mBalao" text="Balãozinho azul → Pular → ACALMAR" textSize="13sp"/>
           <Switch id="mPergam" text="Pergaminho verde → ATRIBUIR" textSize="13sp"/>
           <Switch id="mEspadas" text="Espadas amarelas -> ATACAR (tropa 1)" textSize="13sp"/>
+          <Switch id="mPatrulha" text="Bolinha roxa -> IR/EXPLORAR (patrulha)" textSize="13sp"/>
         </vertical>
 
         <horizontal gravity="center_vertical" marginTop="4">
@@ -341,11 +339,11 @@ function mostrarCfg() {
     painel.ajudaAlianca.setChecked(CFG.ajudaAlianca);
     painel.energiaPerfil.setChecked(!!CFG.energiaPerfil);
     painel.coletarRecursos.setChecked(!!CFG.coletarRecursos);
-    painel.patrulhas.setChecked(!!CFG.patrulhas);
     painel.mAjudar.setChecked(CFG.mAjudar);
     painel.mBalao.setChecked(CFG.mBalao);
     painel.mPergam.setChecked(CFG.mPergam);
     painel.mEspadas.setChecked(CFG.mEspadas);
+    painel.mPatrulha.setChecked(CFG.mPatrulha);
     painel.usarItensT.setChecked(CFG.usarItensT);
     painel.treinarMenos.setChecked(CFG.treinarMenos);
     painel.rVal.setText(CFG.intervaloTreino + " min");
@@ -365,11 +363,11 @@ function lerTela() {
   CFG.ajudaAlianca = painel.ajudaAlianca.isChecked();
   CFG.energiaPerfil = painel.energiaPerfil.isChecked();
   CFG.coletarRecursos = painel.coletarRecursos.isChecked();
-  CFG.patrulhas = painel.patrulhas.isChecked();
   CFG.mAjudar = painel.mAjudar.isChecked();
   CFG.mBalao = painel.mBalao.isChecked();
   CFG.mPergam = painel.mPergam.isChecked();
   CFG.mEspadas = painel.mEspadas.isChecked();
+  CFG.mPatrulha = painel.mPatrulha.isChecked();
   CFG.usarItensT = painel.usarItensT.isChecked();
   CFG.treinarMenos = painel.treinarMenos.isChecked();
   CFG.prints = painel.prints.isChecked();
@@ -516,7 +514,7 @@ ui.run(function () {
 function tentarIniciar() {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
-    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil && !CFG.coletarRecursos && !CFG.patrulhas) { toast("Marque pelo menos uma função"); return; }
+    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil && !CFG.coletarRecursos) { toast("Marque pelo menos uma função"); return; }
     if (CFG.farmar && farmSemHeroi().length) { toast("Farm: escolha os heróis das tropas " + farmSemHeroi().join(", ") + " em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     if ((CFG.comicios || CFG.tribos) && !heroiDaTropa(1)) { toast("Escolha o herói da tropa 1 em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     rodando = true;
@@ -3334,8 +3332,8 @@ function bot() {
         else if (/falhou/.test(rx)) proxExpl = Date.now() + 3 * 60000;   // falhou ao abrir as missões: tenta de novo em 3 min (não vai pras tribos)
         else proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 15 * 60000;
       }
-      // Exploração por PATRULHAS (bolinhas roxas): última das missões, antes das tribos. Não gasta energia nem a tropa 1.
-      if (rodando && CFG.patrulhas && Date.now() >= proxPatrulha && (!CFG.explorar || missoesVazias)) {
+      // Patrulhas (bolinhas roxas): última das missões da Exploração, antes das tribos. Não gasta energia nem a tropa 1.
+      if (rodando && CFG.explorar && CFG.mPatrulha && Date.now() >= proxPatrulha && missoesVazias) {
         TAREFA = "Patrulhas"; PASSOS = [];
         var rpa = rodar("Patrulhas", explorarPatrulhas) || "";
         if (rpa) log("Patrulhas: " + rpa);
