@@ -2652,22 +2652,16 @@ function balaoMissao(p) {
 // Coleta as missões já feitas (mãozinha / balãozinho com certinho verde). Não gasta energia.
 // Espera a tropa 1 terminar o ataque da missão e começar a voltar (seta verde) ou sumir da lista
 function esperarRetornoTropa1Expl() {
-  espera(2000, 3000);
-  var fim = Date.now() + 90000;
+  // Espera a tropa 1 voltar das espadas lendo a COLUNA da direita (mesma leitura do "+"/tropa no castelo).
+  // Assim segue para a próxima missão assim que ela fica livre, sem esperar os 90s à toa.
+  espera(3000, 4000);   // deixa a tropa sair e a coluna atualizar (marchando) antes de começar a conferir
+  var fim = Date.now() + 120000;
   while (rodando && Date.now() < fim) {
     if (!acha("lupa")) { sairDasTelas(); garantirMapa(); }
-    var im = tela();
-    var temSetaVerde = false, temMarcha = false;
-    for (var y = 190; y <= 580; y += 6) {
-      var c = px(im, 1418, y);
-      if (verde(c)) { temSetaVerde = true; break; }
-      var c2 = px(im, 1375, y);
-      if (colors.red(c2) + colors.green(c2) + colors.blue(c2) > 180) temMarcha = true;
-    }
-    im.recycle();
-    if (temSetaVerde || !temMarcha) return true;
+    if (tropa1LivreNoMapa()) { log("Espadas: tropa 1 voltou (livre), seguindo"); return true; }
     dorme(1500);
   }
+  log("Espadas: esperei a tropa 1 voltar o tempo máximo, seguindo mesmo assim");
   return true;
 }
 
