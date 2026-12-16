@@ -3450,19 +3450,25 @@ var PAT_POS = { aba: [1169, 110], ir: [900, 395], explorar: [990, 300], patrulha
 // Cor do marcador roxo (compasso da missão de patrulha) e cor da setinha/linha verde da rota.
 function roxoMarca(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return r > 120 && b > 150 && r > g + 25 && b > g + 40; }
 function verdeRota(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return g > 160 && g > r + 45 && g > b + 45; }
-// Tem patrulha indo para esse roxinho? A ponta da setinha verde fica no PÉ do postinho (logo abaixo do marcador).
-// Se tiver verde ali embaixo, já tem uma tropa a caminho -> não manda outra para o mesmo lugar.
-function patrulhaIndoPara(img, mx, my) {
-  var n = 0;
-  for (var y = my + 30; y < my + 150 && y < 895; y++) {
-    for (var x = mx - 35; x < mx + 35; x++) {
-      if (x >= 0 && x < 1440 && verdeRota(px(img, x, y))) { n++; if (n > 15) return true; }
-    }
+// Estado do roxinho pelo verde:
+//  - "concluida": ✓ verde DENTRO do marcador (patrulha terminou -> coletar)
+//  - "andando":  setinha verde no PÉ do postinho (patrulha a caminho -> esperar)
+//  - "livre":    compasso puro, sem verde (-> mandar patrulha)
+function estadoRoxinho(img, mx, my) {
+  var dentro = 0;
+  for (var y = my - 30; y < my + 30 && y < 895; y++) if (y >= 0) {
+    for (var x = mx - 30; x < mx + 30; x++) if (x >= 0 && x < 1440 && verdeRota(px(img, x, y))) dentro++;
   }
-  return false;
+  if (dentro > 25) return "concluida";
+  var abaixo = 0;
+  for (var y2 = my + 30; y2 < my + 150 && y2 < 895; y2++) {
+    for (var x2 = mx - 35; x2 < mx + 35; x2++) if (x2 >= 0 && x2 < 1440 && verdeRota(px(img, x2, y2))) abaixo++;
+  }
+  if (abaixo > 15) return "andando";
+  return "livre";
 }
-// Acha o roxinho mais "cheio" que AINDA NÃO tem patrulha indo (sem setinha verde embaixo).
-function achaBolinhaRoxa(img) {
+// Acha todos os roxinhos no mapa de exploração e classifica cada um (livre/andando/concluida).
+function marcadoresRoxos(img) {
   var cell = 45, celulas = [];
   for (var cy = 150; cy < 700; cy += cell) {
     for (var cx = 400; cx < 1420; cx += cell) {
@@ -3481,14 +3487,23 @@ function achaBolinhaRoxa(img) {
     if (m) { m.sx += ce.x * ce.n; m.sy += ce.y * ce.n; m.n += ce.n; m.x = m.sx / m.n; m.y = m.sy / m.n; }
     else marc.push({ n: ce.n, sx: ce.x * ce.n, sy: ce.y * ce.n, x: ce.x, y: ce.y });
   }
-  // escolhe o mais cheio SEM setinha verde embaixo (patrulha já a caminho)
-  var best = null, ocup = 0;
-  for (var k = 0; k < marc.length; k++) {
-    var mx = Math.round(marc[k].x), my = Math.round(marc[k].y);
-    if (patrulhaIndoPara(img, mx, my)) { ocup++; continue; }
-    if (!best || marc[k].n > best.n) best = { n: marc[k].n, x: mx, y: my };
+  for (var k = 0; k < marc.length; k++) { marc[k].x = Math.round(marc[k].x); marc[k].y = Math.round(marc[k].y); marc[k].estado = estadoRoxinho(img, marc[k].x, marc[k].y); }
+  return marc;
+}
+// Roxinho LIVRE mais "cheio" (compasso puro) para mandar patrulha.
+function achaBolinhaRoxa(img) {
+  var ms = marcadoresRoxos(img), best = null, oc = 0;
+  for (var i = 0; i < ms.length; i++) {
+    if (ms[i].estado != "livre") { oc++; continue; }
+    if (!best || ms[i].n > best.n) best = ms[i];
   }
-  achaBolinhaRoxa.ocupados = ocup;
+  achaBolinhaRoxa.ocupados = oc;
+  return best ? [best.x, best.y] : null;
+}
+// Roxinho CONCLUÍDO (✓) para coletar a recompensa.
+function achaRoxinhoConcluido(img) {
+  var ms = marcadoresRoxos(img), best = null;
+  for (var i = 0; i < ms.length; i++) if (ms[i].estado == "concluida" && (!best || ms[i].n > best.n)) best = ms[i];
   return best ? [best.x, best.y] : null;
 }
 // Alguma patrulha livre? (o card da livre fica dourado/selecionado)
@@ -3508,12 +3523,28 @@ function patrulhaLivre(img) {
 function explorarPatrulhas() {
   if (!abrirExploracao()) { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return "falhou: não abriu a Exploração"; }
   toca(real(PAT_POS.aba)); espera(1200, 1700);   // garante a aba EXPLORAÇÃO
+  // 1) COLETA as patrulhas concluídas (✓ verde): clica no marcador e resgata igual às outras missões.
+  //    É isso que libera as vagas de patrulha para mandar as novas.
+  var coletadas = 0;
+  for (var c = 0; c < 6 && rodando; c++) {
+    var imc = tela(); var conc = achaRoxinhoConcluido(imc); imc.recycle();
+    if (!conc) break;
+    log("Patrulhas: patrulha concluída, coletando " + JSON.stringify(conc));
+    toca(real(conc)); espera(1800, 2500);
+    resgatarTudoSeAparecer();            // se abrir a janela RESGATAR TUDO clica; senão resgata direto no toque
+    espera(1200, 1800);
+    coletadas++;
+    sairDasTelas(); garantirMapa();      // volta ao mapa de patrulhas para procurar a próxima concluída
+    if (!abrirExploracao()) break;
+    toca(real(PAT_POS.aba)); espera(1200, 1700);
+  }
+  // 2) MANDA patrulha nos compassos LIVRES
   var enviadas = 0;
   for (var i = 0; i < 4 && rodando; i++) {
     var im = tela(); var roxa = achaBolinhaRoxa(im); im.recycle();
     if (!roxa) {
       var oc = achaBolinhaRoxa.ocupados || 0;
-      log(oc ? "Patrulhas: os roxinhos que sobraram já têm patrulha indo (setinha verde)" : (enviadas ? "Patrulhas: não há outra bolinha roxa" : "Patrulhas: não achei bolinha roxa"));
+      log(oc ? "Patrulhas: os roxinhos que sobraram já têm patrulha (a caminho ou concluída)" : (enviadas ? "Patrulhas: não há outro compasso livre" : "Patrulhas: não achei compasso livre"));
       break;
     }
     log("Patrulhas: toco na bolinha roxa " + JSON.stringify(roxa));
@@ -3529,7 +3560,10 @@ function explorarPatrulhas() {
     toca(real(PAT_POS.aba)); espera(1200, 1700);
   }
   garantirMapa();
-  return enviadas ? ("OK: enviei " + enviadas + " patrulha(s)") : "OK: nada a patrulhar agora";
+  var partes = [];
+  if (coletadas) partes.push("coletei " + coletadas + " concluída(s)");
+  if (enviadas) partes.push("enviei " + enviadas + " patrulha(s)");
+  return partes.length ? ("OK: " + partes.join(", ")) : "OK: nada a patrulhar agora";
 }
 // A bolinha de coletar recursos (canto inf direito) tem um anel DOURADO bem distinto.
 // Procuro esse anel só na região do canto inferior direito (não nas bolinhas que aparecem no meio do mapa).
