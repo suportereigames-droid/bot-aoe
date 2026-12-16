@@ -3309,11 +3309,12 @@ function bot() {
         else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
         else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
       }
-      // Tribos por último: só ataca quando NÃO há missão pendente (as missões já pegaram a energia)
+      // Tribos por último: só ataca quando não há missão pendente. As missões voltam no horário de atualização
+      // que o bot leu e guardou (explProxima); não fica re-verificando toda hora.
       if (rodando && CFG.tribos && Date.now() >= proxTribos) {
         if (CFG.explorar && explPendente) {
-          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
-          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
+          // Ainda há missão para fazer: as missões têm prioridade
+          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (ainda há missão; só ataco quando não tiver nenhuma)"); proxAvisoTribos = Date.now() + 10 * 60000; }
         } else {
           rodar("Tribos", cacadaTribos);
           proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
