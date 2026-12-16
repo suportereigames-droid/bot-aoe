@@ -25,7 +25,7 @@ var PADRAO = {
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, mEspadas: true, energiaMax: 100,
   treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
-  prints: true, energiaPerfil: true, teste: false,
+  prints: true, energiaPerfil: true, coletarRecursos: true, teste: false,
   tropa1: "", tropa2: "", tropa3: "", tropa4: "", tropa5: ""   // herói principal de cada tropa (sem padrão: você escolhe)
 };
 // Rostos dos heróis (como aparecem na coluna da direita do mapa). Para trocar o herói da tropa 1:
@@ -204,6 +204,9 @@ var painel = floaty.rawWindow(
           <Switch id="energiaPerfil" text="Resgatar energia do perfil" textSize="15sp" textStyle="bold" layout_weight="1"/>
         </horizontal>
         <horizontal gravity="center_vertical" marginTop="4">
+          <Switch id="coletarRecursos" text="Coletar recursos da cidade (1x/dia)" textSize="15sp" textStyle="bold" layout_weight="1"/>
+        </horizontal>
+        <horizontal gravity="center_vertical" marginTop="4">
           <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
           <button id="explorarSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
@@ -334,6 +337,7 @@ function mostrarCfg() {
     painel.explorar.setChecked(CFG.explorar);
     painel.ajudaAlianca.setChecked(CFG.ajudaAlianca);
     painel.energiaPerfil.setChecked(!!CFG.energiaPerfil);
+    painel.coletarRecursos.setChecked(!!CFG.coletarRecursos);
     painel.mAjudar.setChecked(CFG.mAjudar);
     painel.mBalao.setChecked(CFG.mBalao);
     painel.mPergam.setChecked(CFG.mPergam);
@@ -356,6 +360,7 @@ function lerTela() {
   CFG.explorar = painel.explorar.isChecked();
   CFG.ajudaAlianca = painel.ajudaAlianca.isChecked();
   CFG.energiaPerfil = painel.energiaPerfil.isChecked();
+  CFG.coletarRecursos = painel.coletarRecursos.isChecked();
   CFG.mAjudar = painel.mAjudar.isChecked();
   CFG.mBalao = painel.mBalao.isChecked();
   CFG.mPergam = painel.mPergam.isChecked();
@@ -506,7 +511,7 @@ ui.run(function () {
 function tentarIniciar() {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
-    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil) { toast("Marque pelo menos uma função"); return; }
+    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil && !CFG.coletarRecursos) { toast("Marque pelo menos uma função"); return; }
     if (CFG.farmar && farmSemHeroi().length) { toast("Farm: escolha os heróis das tropas " + farmSemHeroi().join(", ") + " em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     if ((CFG.comicios || CFG.tribos) && !heroiDaTropa(1)) { toast("Escolha o herói da tropa 1 em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     rodando = true;
@@ -3163,6 +3168,7 @@ function bot() {
     // Ao iniciar, limpa a marca de "energia do perfil já verificada hoje": assim um restart re-verifica a energia
     // uma vez (evita ficar com uma marca velha de um teste anterior). Durante o funcionamento segue 1x/dia.
     try { if (CFG.energiaPerfil) store.put(DIA_ENERGIA_PERFIL_KEY, ""); } catch (e) {}
+    try { if (CFG.coletarRecursos) store.put(DIA_RECURSOS_KEY, ""); } catch (e) {}
     var rodar = function (nome, fn) {
       var r;
       TAREFA = nome; PASSOS = [];
@@ -3265,6 +3271,12 @@ function bot() {
         if (rep) log("Energia do perfil: " + rep);
         TAREFA = "esperando a próxima tarefa";
       }
+      if (rodando && CFG.coletarRecursos) {
+        TAREFA = "Recursos da cidade"; PASSOS = [];
+        var rec = coletarRecursosDiario();
+        if (rec) log("Recursos da cidade: " + rec);
+        TAREFA = "esperando a próxima tarefa";
+      }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.treinar && (Date.now() >= proxTreino || FILAS_RES.treino !== undefined)) {
         // Treina uma fila por vez: com 2 livres faz o procedimento 2 vezes (para se faltar recurso)
@@ -3363,6 +3375,8 @@ function bot() {
   }
 }
 var DIA_ENERGIA_PERFIL_KEY = "diaEnergiaPerfil";   // guarda a data (AAAA-MM-DD) do último dia já resolvido
+var DIA_RECURSOS_KEY = "diaRecursosCidade";   // coleta diária dos recursos da cidade
+var POS_RECURSOS = { castelo: [82, 815], bolinha: [1297, 744] };   // castelo = entrar na cidade; bolinha = coletar (canto inf direito)
 function dataDeHoje() { var d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); }
 var INTERVALO_ENERGIA_PERFIL_MS = 24 * 60 * 60 * 1000;
 
@@ -3404,6 +3418,40 @@ function temVermelhoEm(img, x, y, raio) {
   return false;
 }
 
+// A bolinha de coletar recursos (canto inf direito) tem um anel DOURADO bem distinto.
+// Procuro esse anel só na região do canto inferior direito (não nas bolinhas que aparecem no meio do mapa).
+function achaBolinhaRecurso(img) {
+  var n = 0;
+  for (var y = 695; y < 795; y += 2) for (var x = 1250; x < 1350; x += 2) {
+    var c = px(img, x, y);
+    if (colors.red(c) > 190 && colors.green(c) > 160 && colors.blue(c) < 120 && colors.red(c) > colors.blue(c) + 80) n++;
+  }
+  if (n < 25) return null;              // anel incompleto = não tem bolinha
+  return POS_RECURSOS.bolinha;          // sempre no mesmo lugar
+}
+// Coleta diária dos recursos da cidade (madeira, carne, pedra, ouro): toca na bolinha do canto inf direito
+// até ela sumir. Sempre o MESMO botão (não toca nas bolinhas que aparecem em cima no mapa). 1x por dia.
+function coletarRecursosDiario() {
+  if (store.get(DIA_RECURSOS_KEY, "") === dataDeHoje()) return "";
+  log("Recursos da cidade: coleta do dia");
+  if (acha("lupa")) {                   // estou no mapa: entra na cidade pelo castelo (canto inf esquerdo)
+    log("Recursos da cidade: indo para a cidade");
+    toca(real(POS_RECURSOS.castelo));
+    espera(2800, 3800);
+  }
+  var n = 0;
+  for (var i = 0; i < 6 && rodando; i++) {
+    var im = tela(), b = achaBolinhaRecurso(im); im.recycle();
+    if (!b) break;
+    log("Recursos da cidade: coletando (" + (n + 1) + ")");
+    toca(real(b));
+    n++;
+    espera(2000, 2800);
+  }
+  garantirMapa();
+  store.put(DIA_RECURSOS_KEY, dataDeHoje());
+  return n ? ("OK: coletei " + n + " recurso(s)") : "OK: nada para coletar hoje";
+}
 function verificarEnergiaPerfilDiaria() {
   // Uma vez por dia: se hoje já foi verificado, não mexe mais até amanhã.
   if (store.get(DIA_ENERGIA_PERFIL_KEY, "") === dataDeHoje()) return "";
