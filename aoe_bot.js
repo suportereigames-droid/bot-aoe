@@ -2763,16 +2763,16 @@ function espadasMissao(p) {
     }
     var resAtk = acharSwordDinamico();
     if (!resAtk || !resAtk.pt) {
-      log("ATACAR [tentativa " + (t + 1) + "]: sword não encontrado na tela");
+      console.log("ATACAR tentativa " + (t + 1) + ": sword não encontrado");
       espera(600, 900);
       continue;
     }
-    log("ATACAR [tentativa " + (t + 1) + " | " + resAtk.modo + "]: tocando em " + JSON.stringify(resAtk.pt));
+    console.log("ATACAR tentativa " + (t + 1) + " (" + resAtk.modo + "): " + JSON.stringify(resAtk.pt));
     toca(resAtk.pt);
     espera(1000, 1400);
     if (semEnergiaNaTela()) return "sem_energia";
     var viuMob = acha("mob") || esperaAchar("mob", 1);
-    log("ATACAR [pos-clique " + (t + 1) + "]: abriu mob=" + (viuMob ? "SIM" : "NAO"));
+    console.log("ATACAR pos-clique " + (t + 1) + ": mob=" + (viuMob ? "SIM" : "NAO"));
     if (viuMob) {
       abriuMob = true;
       break;
