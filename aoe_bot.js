@@ -3195,15 +3195,20 @@ function bot() {
       var mins = qual == "treino" ? 5 : 15;   // treino: o soldado volta a valer mais rápido (ex.: depois de resgatar)
       if (!ok) { sinalEm[qual] = Date.now() + mins * 60000; console.log("(sinal de " + qual + " ignorado por " + mins + " min: " + r + ")"); }
     };
-    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0;
+    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0;
     while (rodando) {
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
       // Ordem de importância: 1) comícios (são raros)  2) tribos (gastar energia)  3) farm
       if (CFG.comicios) vigiarComicio(rodar);
       if (rodando && CFG.tribos && Date.now() >= proxTribos) {
-        rodar("Tribos", cacadaTribos);
-        proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
+        if (CFG.explorar && explPendente) {
+          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
+          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
+        } else {
+          rodar("Tribos", cacadaTribos);
+          proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
+        }
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.farmar && Date.now() >= proxFarm) {
