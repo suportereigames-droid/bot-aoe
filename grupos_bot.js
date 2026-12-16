@@ -4,20 +4,21 @@
 //  Facebook, toca no campo, coloca o texto e toca em Concluir. Quem confere e toca em Postar é a pessoa.
 //  Os grupos ficam só no aparelho (não vão para o GitHub).
 // ============================================================
-var VERSAO_SCRIPT = "grupos-14";
+var VERSAO_SCRIPT = "grupos-15";
 console.log("Postar nos Grupos: carregando (" + VERSAO_SCRIPT + ")");
 var store = storages.create("grupos_bot");
 var grupos = store.get("grupos", []) || [];        // [{id, nome, url, regra, cat, feito}]
 var anuncio = store.get("anuncio", "") || "";
 
-// --- ANUNCIO PADRAO (v14) ---
+// --- ANUNCIO PADRAO (v15) ---
 (function () {
-  if (!store.get("anuncio_supercel_v14", false)) {
-    store.put("anuncio", "🔥 COMPRA, VENDA E MEDIAÇÃO DE CONTAS SUPERCELL 🔥\n\n🎮 Clash of Clans | Clash Royale | Brawl Stars\nGaranta sua conta com segurança, agilidade e acompanhamento da equipe.\n\n✅ Contas variadas e oportunidades diárias\n🛡️ Mediação segura para comprar ou vender sem dor de cabeça\n⚡ Atendimento rápido e transparente\n\n👉 Acesse o site e confira:\nhttps://www.reigames.com.br");
-    store.put("anuncio_supercel_v14", true);
+  if (!store.get("anuncio_supercel_v15", false)) {
+    store.put("anuncio", "🔥 COMPRA, VENDA E MEDIAÇÃO DE CONTAS SUPERCELL 🔥\n\n🎮 Clash of Clans | Clash Royale | Brawl Stars\nGaranta sua conta com segurança, agilidade e acompanhamento da equipe.\n\n✅ Contas variadas e oportunidades diárias\n🛡️ Mediação segura para comprar ou vender sem dor de cabeça\n⚡ Atendimento rápido e transparente\n\n👉 Acesse o site e confira:\n\nhttps://www.reigames.com.br");
+    store.put("anuncio_supercel_v15", true);
     anuncio = store.get("anuncio", "") || "";
   }
 })();
+
 
 var catAtual = store.get("catAtual", "") || "";      // "" = todas as categorias
 var pulados = [], atual = null, aberto = false, janela = null, ocupado = false;
