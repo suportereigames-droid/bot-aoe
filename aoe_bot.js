@@ -3158,6 +3158,9 @@ function bot() {
     if (!noJogo()) abrirJogo("O jogo não está aberto");
     else { status("Começando em 5 segundos..."); dorme(5000); }
     device.keepScreenOn();
+    // Ao iniciar, limpa a marca de "energia do perfil já verificada hoje": assim um restart re-verifica a energia
+    // uma vez (evita ficar com uma marca velha de um teste anterior). Durante o funcionamento segue 1x/dia.
+    try { if (CFG.energiaPerfil) store.put(DIA_ENERGIA_PERFIL_KEY, ""); } catch (e) {}
     var rodar = function (nome, fn) {
       var r;
       TAREFA = nome; PASSOS = [];
