@@ -3222,7 +3222,7 @@ function bot() {
     while (rodando) {
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
-      // Ordem: comícios → farm → construção → MISSÕES → tribos (as missões têm prioridade; as tribos só pegam a energia que sobrar)
+      // Ordem: comícios → farm → construção → ajuda → energia do perfil → treino → MISSÕES → tribos (missões em penúltimo, tribos por último; tribos só pegam a energia que sobrar)
       if (CFG.comicios) vigiarComicio(rodar);
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.farmar && Date.now() >= proxFarm) {
@@ -3245,34 +3245,6 @@ function bot() {
         var adia = rc.indexOf("sem recursos") == 0 ? CFG.adiarConst : CFG.intervaloConst;
         proxConst = Date.now() + Math.max(3, adia) * 60000;
         if (rc.indexOf("sem recursos") == 0) log("Construção: sem recursos, tento de novo em " + adia + " min");
-      }
-      // Ficou missão sem fazer por falta de energia: a cada 5 min só OLHA a energia (sem tocar em nada).
-      // Quando der para mais uma missão (5 + a margem de 5), volta lá e faz.
-      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
-      if (rodando && CFG.explorar && explPendente && Date.now() < proxExpl && Date.now() >= proxEnergiaExpl) {
-        proxEnergiaExpl = Date.now() + 5 * 60000;
-        if (acha("lupa")) {
-          var en = energia(true) * CFG.energiaMax;
-          if (en >= 10) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
-        }
-      }
-      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
-      if (rodando && CFG.explorar && Date.now() >= proxExpl) {
-        var rx = rodar("Exploração", exploracao) || "";
-        // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
-        if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
-        else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
-        else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
-      }
-      // Tribos por último: só ataca quando NÃO há missão pendente (as missões já pegaram a energia)
-      if (rodando && CFG.tribos && Date.now() >= proxTribos) {
-        if (CFG.explorar && explPendente) {
-          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
-          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
-        } else {
-          rodar("Tribos", cacadaTribos);
-          proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
-        }
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.ajudaAlianca && Date.now() >= proxAjuda) {
@@ -3319,6 +3291,35 @@ function bot() {
           console.log("(resgatei tropas: treino de novo em 1 min)");
         }
       }
+      // Ficou missão sem fazer por falta de energia: a cada 5 min só OLHA a energia (sem tocar em nada).
+      // Quando der para mais uma missão (5 + a margem de 5), volta lá e faz.
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
+      if (rodando && CFG.explorar && explPendente && Date.now() < proxExpl && Date.now() >= proxEnergiaExpl) {
+        proxEnergiaExpl = Date.now() + 5 * 60000;
+        if (acha("lupa")) {
+          var en = energia(true) * CFG.energiaMax;
+          if (en >= 10) { log("Exploração: energia " + Math.round(en) + ", voltando às missões"); proxExpl = 0; }
+        }
+      }
+      if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
+      if (rodando && CFG.explorar && Date.now() >= proxExpl) {
+        var rx = rodar("Exploração", exploracao) || "";
+        // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
+        if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
+        else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
+        else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
+      }
+      // Tribos por último: só ataca quando NÃO há missão pendente (as missões já pegaram a energia)
+      if (rodando && CFG.tribos && Date.now() >= proxTribos) {
+        if (CFG.explorar && explPendente) {
+          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
+          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
+        } else {
+          rodar("Tribos", cacadaTribos);
+          proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
+        }
+      }
+
       if (CFG.teste) { log("Modo teste: parando"); break; }
       if (falhas >= MAX_FALHAS) {
         log("Falhou " + falhas + " vezes seguidas. Parei por segurança.");
