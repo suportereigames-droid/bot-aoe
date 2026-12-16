@@ -4,14 +4,40 @@
 //  Facebook, toca no campo, coloca o texto e toca em Concluir. Quem confere e toca em Postar é a pessoa.
 //  Os grupos ficam só no aparelho (não vão para o GitHub).
 // ============================================================
-var VERSAO_SCRIPT = "grupos-6";
+var VERSAO_SCRIPT = "grupos-8";
 console.log("Postar nos Grupos: carregando (" + VERSAO_SCRIPT + ")");
 var store = storages.create("grupos_bot");
 var grupos = store.get("grupos", []) || [];        // [{id, nome, url, regra, cat, feito}]
 var anuncio = store.get("anuncio", "") || "";
 var catAtual = store.get("catAtual", "") || "";      // "" = todas as categorias
 var pulados = [], atual = null, aberto = false, janela = null, ocupado = false;
-var agenda = store.get("agenda", null) || { ligado: false, hora: "10:00", cat: "", desde: 0 };   // o app lê "agenda" para abrir no horário
+var agenda = store.get("agenda", null) || { ligado: true, hora: "06:00", cat: "Supercel", desde: 0 };   // o app lê "agenda" para abrir no horário
+
+// --- SEED INICIAL (24 GRUPOS / CATEGORIA SUPERCEL / 06:00) ---
+(function () {
+  var seeded = store.get("seed_supercel_v1", false);
+  if (!seeded) {
+    var baseTime = Date.now();
+    var novos = ["https://www.facebook.com/groups/compraevendaclashofclans/","https://www.facebook.com/groups/1369838006448281","https://www.facebook.com/groups/1308190829341064/","https://www.facebook.com/groups/239219373440821/","https://www.facebook.com/groups/740252676859908/","https://www.facebook.com/groups/1118224051521502/","https://www.facebook.com/groups/1695923853959280/","https://www.facebook.com/groups/familiaarcherobrasil/","https://www.facebook.com/groups/2801882336561819/","https://www.facebook.com/groups/128904015903365/","https://www.facebook.com/groups/2215305112152586/","https://www.facebook.com/groups/281060248387570/","https://www.facebook.com/groups/803733945117619/","https://www.facebook.com/groups/3881353658650273/","https://www.facebook.com/groups/404683321954595/","https://www.facebook.com/groups/1658289774182422","https://www.facebook.com/groups/1299087836812067","https://www.facebook.com/share/g/1EokZJ3e7x/","https://www.facebook.com/groups/1820644941750016/","https://www.facebook.com/groups/1801589656804998/","https://www.facebook.com/groups/310062638839045/","https://www.facebook.com/groups/706931250003638/","https://www.facebook.com/groups/362187114137646/","https://www.facebook.com/share/g/NAeWTdKKodauDxaW/"].map(function (u, idx) {
+      return {
+        id: "g_seed_" + baseTime + "_" + (idx + 1),
+        nome: "Grupo " + (idx + 1),
+        url: u,
+        regra: "",
+        cat: "Supercel",
+        feito: 0
+      };
+    });
+    store.put("grupos", novos);
+    store.put("catAtual", "Supercel");
+    store.put("agenda", { ligado: true, hora: "06:00", cat: "Supercel", desde: baseTime });
+    store.put("seed_supercel_v1", true);
+    grupos = novos;
+    catAtual = "Supercel";
+    agenda = { ligado: true, hora: "06:00", cat: "Supercel", desde: baseTime };
+  }
+})();
+
 var noHorario = false, ultimaAcao = Date.now();
 try { noHorario = !!__n.agendado(); } catch (e) {}
 try { if (app.autoIniciar) app.autoIniciar(); } catch (e) {}
