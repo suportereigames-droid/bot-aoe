@@ -3187,10 +3187,8 @@ function bot() {
     if (!noJogo()) abrirJogo("O jogo não está aberto");
     else { status("Começando em 5 segundos..."); dorme(5000); }
     device.keepScreenOn();
-    // Ao iniciar, limpa a marca de "energia do perfil já verificada hoje": assim um restart re-verifica a energia
-    // uma vez (evita ficar com uma marca velha de um teste anterior). Durante o funcionamento segue 1x/dia.
-    try { if (CFG.energiaPerfil) store.put(DIA_ENERGIA_PERFIL_KEY, ""); } catch (e) {}
-    try { if (CFG.coletarRecursos) store.put(DIA_RECURSOS_KEY, ""); } catch (e) {}
+    // Energia do perfil e recursos da cidade: 1x por dia de verdade. Se o arquivo já tem a data de
+    // hoje marcada (já coletou/verificou hoje), NÃO tenta de novo hoje — só amanhã. Não apaga a marca ao ligar.
     var rodar = function (nome, fn) {
       var r;
       TAREFA = nome; PASSOS = [];
