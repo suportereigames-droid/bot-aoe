@@ -3369,6 +3369,18 @@ var ENERGIA_PERFIL_POS = {
   voltarPerfil: [76, 33]         // setinha "<-" em INFORMAÇÕES DE GOVERNANTE
 };
 
+function acharVermelho(img, reg) {
+  var sx = 0, sy = 0, n = 0;
+  for (var y = reg[1]; y < reg[1] + reg[3]; y += 2) {
+    for (var x = reg[0]; x < reg[0] + reg[2]; x += 2) {
+      var xx = Math.max(0, Math.min(1439, Math.round(x))), yy = Math.max(0, Math.min(899, Math.round(y)));
+      var c = px(img, xx, yy);
+      if (colors.red(c) > 175 && colors.green(c) < 85 && colors.blue(c) < 85) { sx += xx; sy += yy; n++; }
+    }
+  }
+  if (n < 3) return null;   // precisa de um aglomerado (bolinha), não um pixel solto
+  return [sx / n, sy / n];
+}
 function temVermelhoEm(img, x, y, raio) {
   var r = raio || 4;
   for (var dx = -r; dx <= r; dx += 2) {
@@ -3389,49 +3401,69 @@ function verificarEnergiaPerfilDiaria() {
   if (store.get(DIA_ENERGIA_PERFIL_KEY, "") === dataDeHoje()) return "";
 
   garantirMapa();
-  // Abre o perfil DIRETO (não depende da bolinha do avatar, que pode ser de outras coisas).
-  // Uma vez por dia: entra no perfil e decide pela bolinha do "+", que só aparece quando há energia para coletar.
+  // Perfil: abre pelo avatar (coordenada fixa, tudo bem). O resto é achado pelo botão, não por coordenada.
   log("Energia do perfil: verificação do dia, abrindo o perfil");
   toca(real(ENERGIA_PERFIL_POS.avatar));
   espera(1500, 2200);
 
+  // A bolinha vermelha do "+" só aparece quando há energia para coletar: procuro ela na faixa da direita (linha da Energia)
   var imgPerfil = tela();
-  var temPontoMais = temVermelhoEm(imgPerfil, ENERGIA_PERFIL_POS.pontoMaisEnergia[0], ENERGIA_PERFIL_POS.pontoMaisEnergia[1], 6);
+  var ptVerm = acharVermelho(imgPerfil, [1300, 180, 140, 110]);
   imgPerfil.recycle();
 
-  if (!temPontoMais) {
-    // "+" sem bolinha vermelha = não há energia para coletar hoje. Marca o dia e volta.
-    log("Energia do perfil: '+' sem bolinha vermelha, nada para coletar hoje");
-    var bVoltar = esperaVoltar(2);
-    if (bVoltar) toca(bVoltar);
-    else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
+  function voltarDoPerfil() {
+    var b = esperaVoltar(2);
+    if (b) toca(b); else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
     espera(1200, 1700);
     sairDasTelas();
+  }
+
+  if (!ptVerm) {
+    log("Energia do perfil: '+' sem bolinha vermelha, nada para coletar hoje");
+    voltarDoPerfil();
     store.put(DIA_ENERGIA_PERFIL_KEY, dataDeHoje());
     return "OK: nada para coletar hoje (vejo de novo amanhã)";
   }
 
-  log("Energia do perfil: '+' com bolinha vermelha, coletando");
-  toca(real(ENERGIA_PERFIL_POS.maisEnergia));
+  // Tem energia: toca no "+" (a bolinha fica no canto sup-dir do botão; o botão fica logo abaixo/à esquerda dela)
+  log("Energia do perfil: '+' com bolinha vermelha, abrindo suprimentos");
+  toca(real([ptVerm[0] - 23, ptVerm[1] + 17]));
   espera(1400, 2000);
 
-  // Toca em "Resgatar e usar" (1/1)
-  toca(real(ENERGIA_PERFIL_POS.resgatarUsar));
+  // Botão de resgate: tem que ser EXATAMENTE "Resgatar e usar" (achado por OCR), nunca outro resgate
+  var imgSup = tela();
+  var itens = textosComPosicao(imgSup, [780, 260, 600, 230]);
+  imgSup.recycle();
+  var btn = null, rLine = null, uLine = null;
+  for (var i = 0; i < itens.length; i++) {
+    var t = String(itens[i].t || "");
+    if (/resgat.*usar/i.test(t)) { btn = itens[i]; break; }   // "Resgatar e usar" na mesma linha
+    if (/resgat/i.test(t)) rLine = itens[i];
+    if (/usar/i.test(t)) uLine = itens[i];
+  }
+  if (!btn && rLine && uLine && Math.abs(rLine.x - uLine.x) < 150 && Math.abs(rLine.y - uLine.y) < 90) {
+    btn = { x: (rLine.x + uLine.x) / 2, y: (rLine.y + uLine.y) / 2 };   // "Resgatar" e "e usar" em duas linhas
+  }
+
+  if (!btn) {
+    // Não achei exatamente "Resgatar e usar": não resgato nada (pode ser outro item). Fecha e tenta de novo depois.
+    log("Energia do perfil: não achei o botão 'Resgatar e usar' (não resgato outra coisa). Fechando.");
+    var imx0 = tela(), xx0 = achaX(imx0); imx0.recycle();
+    if (xx0) toca(real(xx0)); else toca(real(ENERGIA_PERFIL_POS.xSuprimentos));
+    espera(1000, 1500);
+    voltarDoPerfil();
+    return "falhou: não achei o botão 'Resgatar e usar'";   // NÃO marca o dia: tenta de novo mais tarde
+  }
+
+  toca(real([btn.x, btn.y]));
   espera(1200, 1800);
 
-  // Fecha SUPRIMENTOS DE ENERGIA no "X"
+  // Fecha SUPRIMENTOS DE ENERGIA no "X" (achado por template; coordenada só como último recurso)
   var imx = tela(), xx = achaX(imx); imx.recycle();
-  if (xx) toca(real(xx));
-  else toca(real(ENERGIA_PERFIL_POS.xSuprimentos));
+  if (xx) toca(real(xx)); else toca(real(ENERGIA_PERFIL_POS.xSuprimentos));
   espera(1100, 1600);
 
-  // Volta na setinha "<-" para a tela inicial
-  var bSaida = esperaVoltar(2);
-  if (bSaida) toca(bSaida);
-  else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
-  espera(1200, 1700);
-  sairDasTelas();
-
+  voltarDoPerfil();
   store.put(DIA_ENERGIA_PERFIL_KEY, dataDeHoje());
   log("Energia do perfil: resgate do dia concluído; vejo de novo amanhã");
   return "OK: energia resgatada";
