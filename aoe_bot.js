@@ -25,7 +25,7 @@ var PADRAO = {
   construir: false, intervaloConst: 30, adiarConst: 60, usarItens: false,
   ajudaAlianca: false, explorar: false, mAjudar: true, mBalao: true, mPergam: true, mEspadas: true, energiaMax: 100,
   treinar: false, intervaloTreino: 30, usarItensT: true, treinarMenos: false,
-  prints: true, energiaPerfil: true, coletarRecursos: true, teste: false,
+  prints: true, energiaPerfil: true, coletarRecursos: true, patrulhas: true, teste: false,
   tropa1: "", tropa2: "", tropa3: "", tropa4: "", tropa5: ""   // herói principal de cada tropa (sem padrão: você escolhe)
 };
 // Rostos dos heróis (como aparecem na coluna da direita do mapa). Para trocar o herói da tropa 1:
@@ -207,6 +207,9 @@ var painel = floaty.rawWindow(
           <Switch id="coletarRecursos" text="Coletar recursos da cidade (1x/dia)" textSize="15sp" textStyle="bold" layout_weight="1"/>
         </horizontal>
         <horizontal gravity="center_vertical" marginTop="4">
+          <Switch id="patrulhas" text="Exploração: patrulhas (bolinhas roxas)" textSize="15sp" textStyle="bold" layout_weight="1"/>
+        </horizontal>
+        <horizontal gravity="center_vertical" marginTop="4">
           <Switch id="explorar" text="Exploração: missões" textSize="15sp" textStyle="bold" layout_weight="1"/>
           <button id="explorarSeta" text="▾" w="52" h="44" textSize="18sp" style="Widget.AppCompat.Button.Borderless"/>
         </horizontal>
@@ -338,6 +341,7 @@ function mostrarCfg() {
     painel.ajudaAlianca.setChecked(CFG.ajudaAlianca);
     painel.energiaPerfil.setChecked(!!CFG.energiaPerfil);
     painel.coletarRecursos.setChecked(!!CFG.coletarRecursos);
+    painel.patrulhas.setChecked(!!CFG.patrulhas);
     painel.mAjudar.setChecked(CFG.mAjudar);
     painel.mBalao.setChecked(CFG.mBalao);
     painel.mPergam.setChecked(CFG.mPergam);
@@ -361,6 +365,7 @@ function lerTela() {
   CFG.ajudaAlianca = painel.ajudaAlianca.isChecked();
   CFG.energiaPerfil = painel.energiaPerfil.isChecked();
   CFG.coletarRecursos = painel.coletarRecursos.isChecked();
+  CFG.patrulhas = painel.patrulhas.isChecked();
   CFG.mAjudar = painel.mAjudar.isChecked();
   CFG.mBalao = painel.mBalao.isChecked();
   CFG.mPergam = painel.mPergam.isChecked();
@@ -511,7 +516,7 @@ ui.run(function () {
 function tentarIniciar() {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
-    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil && !CFG.coletarRecursos) { toast("Marque pelo menos uma função"); return; }
+    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil && !CFG.coletarRecursos && !CFG.patrulhas) { toast("Marque pelo menos uma função"); return; }
     if (CFG.farmar && farmSemHeroi().length) { toast("Farm: escolha os heróis das tropas " + farmSemHeroi().join(", ") + " em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     if ((CFG.comicios || CFG.tribos) && !heroiDaTropa(1)) { toast("Escolha o herói da tropa 1 em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     rodando = true;
@@ -3229,7 +3234,7 @@ function bot() {
       var mins = qual == "treino" ? 5 : 15;   // treino: o soldado volta a valer mais rápido (ex.: depois de resgatar)
       if (!ok) { sinalEm[qual] = Date.now() + mins * 60000; console.log("(sinal de " + qual + " ignorado por " + mins + " min: " + r + ")"); }
     };
-    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0, missoesVazias = false;
+    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0, missoesVazias = false, proxPatrulha = 0;
     while (rodando) {
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
@@ -3329,6 +3334,14 @@ function bot() {
         else if (/falhou/.test(rx)) proxExpl = Date.now() + 3 * 60000;   // falhou ao abrir as missões: tenta de novo em 3 min (não vai pras tribos)
         else proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 15 * 60000;
       }
+      // Exploração por PATRULHAS (bolinhas roxas): última das missões, antes das tribos. Não gasta energia nem a tropa 1.
+      if (rodando && CFG.patrulhas && Date.now() >= proxPatrulha && (!CFG.explorar || missoesVazias)) {
+        TAREFA = "Patrulhas"; PASSOS = [];
+        var rpa = rodar("Patrulhas", explorarPatrulhas) || "";
+        if (rpa) log("Patrulhas: " + rpa);
+        proxPatrulha = Date.now() + 10 * 60000;   // patrulhas demoram: reconfere em ~10 min
+        TAREFA = "esperando a próxima tarefa";
+      }
       // Tribos por último: só ataca quando não há missão pendente. As missões voltam no horário de atualização
       // que o bot leu e guardou (explProxima); não fica re-verificando toda hora.
       if (rodando && CFG.tribos && Date.now() >= proxTribos) {
@@ -3418,6 +3431,58 @@ function temVermelhoEm(img, x, y, raio) {
   return false;
 }
 
+var PAT_POS = { aba: [1169, 110], ir: [900, 395], explorar: [990, 300], patrulhar: [1261, 764] };
+// Acha a bolinha ROXA (missão de patrulha) mais "cheia" no mapa de exploração (pergaminho)
+function achaBolinhaRoxa(img) {
+  function roxo(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return r > 110 && b > 140 && g < 115 && b > g + 35 && r > g + 20; }
+  var cell = 45, best = null;
+  for (var cy = 150; cy < 700; cy += cell) {
+    for (var cx = 400; cx < 1420; cx += cell) {
+      var n = 0, sx = 0, sy = 0;
+      for (var y = cy; y < cy + cell && y < 700; y += 3) for (var x = cx; x < cx + cell && x < 1420; x += 3) {
+        if (roxo(px(img, x, y))) { n++; sx += x; sy += y; }
+      }
+      if (n > 5 && (!best || n > best.n)) best = { n: n, x: sx / n, y: sy / n };
+    }
+  }
+  return best ? [Math.round(best.x), Math.round(best.y)] : null;
+}
+// Alguma patrulha livre? (o card da livre fica dourado/selecionado)
+function patrulhaLivre(img) {
+  var cards = [[58, 338], [360, 641], [662, 943]], maxg = 0;
+  for (var i = 0; i < cards.length; i++) {
+    var n = 0;
+    for (var y = 720; y < 887; y += 2) for (var x = cards[i][0]; x < cards[i][1]; x += 2) {
+      var c = px(img, x, y);
+      if (colors.red(c) > 150 && colors.green(c) > 110 && colors.green(c) < 200 && colors.blue(c) < 120 && colors.red(c) > colors.blue(c) + 50) n++;
+    }
+    if (n > maxg) maxg = n;
+  }
+  return maxg > 40;
+}
+// Envia patrulhas para as missões de exploração (bolinhas roxas): roxa -> IR -> EXPLORAR -> PATRULHAR, repetindo.
+function explorarPatrulhas() {
+  if (!abrirExploracao()) { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return "falhou: não abriu a Exploração"; }
+  toca(real(PAT_POS.aba)); espera(1200, 1700);   // garante a aba EXPLORAÇÃO
+  var enviadas = 0;
+  for (var i = 0; i < 4 && rodando; i++) {
+    var im = tela(); var roxa = achaBolinhaRoxa(im); im.recycle();
+    if (!roxa) { log("Patrulhas: não achei bolinha roxa"); break; }
+    log("Patrulhas: toco na bolinha roxa " + JSON.stringify(roxa));
+    toca(real(roxa)); espera(1300, 1900);
+    log("Patrulhas: IR"); toca(real(PAT_POS.ir)); espera(2800, 3600);
+    log("Patrulhas: EXPLORAR"); toca(real(PAT_POS.explorar)); espera(1800, 2500);
+    var im2 = tela(); var livre = patrulhaLivre(im2); im2.recycle();
+    if (!livre) { log("Patrulhas: nenhuma patrulha livre (todas ocupadas)"); sairDasTelas(); garantirMapa(); break; }
+    log("Patrulhas: PATRULHAR"); toca(real(PAT_POS.patrulhar)); espera(2200, 3000);
+    enviadas++;
+    sairDasTelas(); garantirMapa();
+    if (!abrirExploracao()) break;
+    toca(real(PAT_POS.aba)); espera(1200, 1700);
+  }
+  garantirMapa();
+  return enviadas ? ("OK: enviei " + enviadas + " patrulha(s)") : "OK: nada a patrulhar agora";
+}
 // A bolinha de coletar recursos (canto inf direito) tem um anel DOURADO bem distinto.
 // Procuro esse anel só na região do canto inferior direito (não nas bolinhas que aparecem no meio do mapa).
 function achaBolinhaRecurso(img) {
