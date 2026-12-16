@@ -27,6 +27,7 @@ class BotService : Service() {
         @Volatile var loopRodando = false   // o script avisa quando o bot está rodando (bolinha verde)
         @Volatile var trava: android.os.PowerManager.WakeLock? = null   // mantém a tela do celular ligada enquanto o bot roda
         @Volatile var autoIniciar = false   // depois de atualizar: o script novo já liga o bot sozinho
+        @Volatile var agendado = false      // o bot dos grupos foi aberto pelo horário (o script lê isso ao abrir)
         const val CANAL = "bot"
     }
 
@@ -50,6 +51,66 @@ class BotService : Service() {
         Painel.iniciarDescoberta(this)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CANAL, "Bot rodando", NotificationManager.IMPORTANCE_LOW))
+        relogio.postDelayed(verAgenda, 20000)
+    }
+
+    // ---------- horário do bot "Postar nos Grupos" ----------
+    private val relogio = Handler(Looper.getMainLooper())
+    private val verAgenda = object : Runnable {
+        override fun run() {
+            try { conferirAgenda() } catch (e: Exception) { Log.i("Horário dos grupos: $e") }
+            relogio.postDelayed(this, 20000)
+        }
+    }
+
+    /** Deu o horário (salvo pelo script em "agenda"): para o bot que estiver rodando e abre o dos grupos. */
+    private fun conferirAgenda() {
+        val txt = getSharedPreferences("st_grupos_bot", 0).getString("agenda", null) ?: return
+        val a = org.json.JSONObject(txt)
+        if (!a.optBoolean("ligado")) return
+        val p = a.optString("hora").split(":")
+        if (p.size != 2) return
+        val alvo = java.util.Calendar.getInstance().apply {
+            set(java.util.Calendar.HOUR_OF_DAY, p[0].toInt()); set(java.util.Calendar.MINUTE, p[1].toInt())
+            set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val agora = System.currentTimeMillis()
+        // só vale até 15 min depois do horário, e não dispara se o horário de hoje já tinha passado quando foi salvo
+        if (agora < alvo || agora > alvo + 15 * 60000L || a.optLong("desde") > alvo) return
+        val prefs = getSharedPreferences("bot", 0)
+        if (prefs.getLong("agendaFeita", 0L) == alvo) return
+        prefs.edit().putLong("agendaFeita", alvo).apply()
+        if (!temCaptura()) { aviso("Hora de postar nos grupos, mas a captura de tela está desligada. Dê ▶ Play no bot."); return }
+        if (!Updater.temBot(this, "grupos")) { aviso("Hora de postar, mas o bot dos grupos não foi baixado"); return }
+        val atual = Updater.botAtual(this)
+        val volta = if (runtime?.ativo == true && atual != "grupos") atual else ""
+        val rodava = loopRodando
+        Log.i("Hora de postar nos grupos" + if (volta.isEmpty()) "" else " (depois volta para: " + Updater.bot(volta).nome + ")")
+        prefs.edit().putString("voltar", volta).putBoolean("voltarRodando", rodava).apply()
+        trocarBot("grupos", false, true)
+    }
+
+    private fun trocarBot(id: String, ja: Boolean, horario: Boolean) {
+        Thread {
+            pararBot()
+            try { Thread.sleep(1500) } catch (_: Exception) {}
+            relogio.post {
+                Updater.escolher(this, id)
+                loopRodando = false; autoIniciar = ja; agendado = horario
+                iniciarBot()
+            }
+        }.start()
+    }
+
+    /** O bot dos grupos terminou: fecha e dá play de novo no bot que estava antes. */
+    fun voltarBotAnterior() {
+        val prefs = getSharedPreferences("bot", 0)
+        val id = prefs.getString("voltar", "") ?: ""
+        val rodava = prefs.getBoolean("voltarRodando", false)
+        prefs.edit().remove("voltar").apply()
+        if (id.isEmpty()) { Thread { pararBot() }.start(); return }
+        aviso("Voltando para o bot: " + Updater.bot(id).nome)
+        trocarBot(id, rodava, false)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -200,6 +261,7 @@ class BotService : Service() {
     }
 
     override fun onDestroy() {
+        relogio.removeCallbacks(verAgenda)
         pararBot()
         liberar()
         try { projection?.stop() } catch (_: Exception) {}

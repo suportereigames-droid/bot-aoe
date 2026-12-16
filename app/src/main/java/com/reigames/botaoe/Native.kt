@@ -188,6 +188,8 @@ class Native(private val rt: Runtime) {
     }
     fun inicio(): Boolean = acc().inicio()
     fun autoIniciar(): Boolean { val a = BotService.autoIniciar; BotService.autoIniciar = false; return a }
+    fun agendado(): Boolean { val a = BotService.agendado; BotService.agendado = false; return a }
+    fun voltarBot() { rt.svc.voltarBotAnterior() }
     fun pkg(): String = TapService.instance?.pacoteAtivo() ?: TapService.lastPackage
     private fun dm() = android.util.DisplayMetrics().also {
         @Suppress("DEPRECATION") (c.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay.getRealMetrics(it)

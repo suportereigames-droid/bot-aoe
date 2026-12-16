@@ -22,7 +22,8 @@ object Updater {
     val BOTS = listOf(
         Bot("aoe", "Age of Empires Mobile", "aoe_bot.js", "versao.txt", "Bot AoE"),
         Bot("hayday", "Hay Day (tutorial)", "hayday_bot.js", "versao_hayday.txt", "Bot Hay Day"),
-        Bot("boom", "Suporte Boom Beach", "boom_bot.js", "versao_boom.txt", "Suporte Boom Beach")
+        Bot("boom", "Suporte Boom Beach", "boom_bot.js", "versao_boom.txt", "Suporte Boom Beach"),
+        Bot("grupos", "Postar nos Grupos (Facebook)", "grupos_bot.js", "versao_grupos.txt", "Postar nos Grupos")
     )
     fun bot(id: String) = BOTS.firstOrNull { it.id == id } ?: BOTS[0]
     fun botAtual(c: Context): String = c.getSharedPreferences("bot", 0).getString("atual", "aoe") ?: "aoe"
