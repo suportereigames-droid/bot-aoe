@@ -4,7 +4,7 @@
 //  Facebook, toca no campo, coloca o texto e toca em Concluir. Quem confere e toca em Postar é a pessoa.
 //  Os grupos ficam só no aparelho (não vão para o GitHub).
 // ============================================================
-var VERSAO_SCRIPT = "grupos-12";
+var VERSAO_SCRIPT = "grupos-13";
 console.log("Postar nos Grupos: carregando (" + VERSAO_SCRIPT + ")");
 var store = storages.create("grupos_bot");
 var grupos = store.get("grupos", []) || [];        // [{id, nome, url, regra, cat, feito}]
@@ -230,28 +230,27 @@ function preencher(minha, g) {
   }
   var ant = null, c;
   sleep(5000);                                   // deixa o Facebook trocar para o grupo novo
-  // 1) página do grupo: "Escreva algo..." (parado no mesmo lugar em duas leituras)
-  c = esperar(16, function (L) {
-    if (ehPost(L) || ehTexto(L)) return null;    // tela de um post anterior ainda aberta: não mexe
-    var k = acharCampo(L), ok = k && ant && Math.abs(k.y - ant.y) < 12; ant = k; return ok ? k : null;
-  });
-  if (!vale()) return;
-  if (!c) {
-    for (var _d = 0; _d < 2; _d++) {
-      if (!vale()) return;
+  // 1) página do grupo: tenta achar o campo; se não achar, já rola um pouquinho na hora
+  c = null;
+  for (var _tent = 0; _tent < 3; _tent++) {
+    if (!vale()) return;
+    var _L = null;
+    try { _L = lerTela(); } catch (_eL) {}
+    if (_L && Array.isArray(_L) && !ehPost(_L) && !ehTexto(_L)) {
+      var _achou = acharCampo(_L);
+      if (_achou) { c = _achou; break; }
+    }
+    if (_tent < 2) {
       try {
         var _h = (typeof device !== "undefined" && device.height) ? device.height : 1920;
         var _w = (typeof device !== "undefined" && device.width) ? Math.round(device.width * 0.5) : 540;
-        if (typeof swipe === "function") swipe(_w, Math.round(_h * 0.62), _w, Math.round(_h * 0.46), 300);
+        if (typeof swipe === "function") swipe(_w, Math.round(_h * 0.62), _w, Math.round(_h * 0.46), 280);
         else if (typeof scrollDown === "function") scrollDown();
-      } catch (_e) {}
-      sleep(1200);
-      var _tela = null;
-      try { _tela = lerTela(); } catch (_e2) {}
-      var _k = acharCampo(_tela || []);
-      if (_k) { c = _k; break; }
+      } catch (_eS) {}
+      sleep(900);
     }
   }
+  if (!vale()) return;
   if (!c) { desistir("Não achei o campo Escreva algo."); return; }
   click(c.x, c.y); sleep(1500);
   // 2) tela do post: "Crie um post público..." (se já tiver texto, não mexe no rascunho)
