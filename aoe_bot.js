@@ -287,6 +287,7 @@ function mostrarPainel() {
     });
     setTimeout(function () { ui.run(function () { painel.cartao.setVisibility(0); }); }, 60);
   }, 200);
+  try { atualizarBolha(); } catch (e) {}   // garante que o botão mostre PARAR quando estiver rodando
 }
 // A bolinha fica na borda esquerda, no meio da altura: longe da lupa, do mapa e do perfil.
 function posicionarBolha() {
@@ -1143,10 +1144,11 @@ function iconeTxt(l) { return l.mao ? "coletando" : l.tenda ? "parada" : l.volta
 // Fora da coluna = no castelo (livre). Barraquinha = parada (livre). Mãozinha, setinha (voltando com recurso),
 // pezinhos etc. = ocupada. Devolve também a lista de tropas livres para abrir direto o recurso de cada uma.
 var ULTIMA_COLUNA = null;
+var castDesconfia = {};   // tropa saiu "no castelo" mas estava ocupada -> não confia nesse "no castelo" por uns minutos
 function farmNaColuna(img) {
   var ls = colunaHerois(img);
   if (!ls.length) return null;                       // não deu para ler a coluna: usa o jeito antigo
-  var d = divisaoTropas(), r = { livres: [], estados: {}, coletando: 0, tenda: 0, fora: 0, t1: null, linhas: ls.length };
+  var d = divisaoTropas(), r = { livres: [], noCastelo: [], estados: {}, coletando: 0, tenda: 0, fora: 0, t1: null, linhas: ls.length };
   ls.forEach(function (l) { if (l.t1) r.t1 = l; });
   if (farmSemHeroi().length) {                       // falta herói em alguma tropa de farm: conta do jeito simples
     var f = ls.filter(function (l) { return !l.t1; });
@@ -1161,7 +1163,7 @@ function farmNaColuna(img) {
     var l = null;
     for (var q = 0; q < ls.length; q++) if (ls[q].tropa == t) l = ls[q];
     if (!l && semRosto > 0) { semRosto--; r.estados[t] = "não reconheci o rosto (conto como ocupada)"; continue; }
-    if (!l) { r.estados[t] = "no castelo"; r.livres.push(Number(t)); continue; }
+    if (!l) { r.estados[t] = "no castelo"; r.livres.push(Number(t)); r.noCastelo.push(Number(t)); continue; }
     r.fora++;
     if (l.mao) r.coletando++;
     if (l.tenda) { r.tenda++; r.livres.push(Number(t)); }
@@ -1195,6 +1197,7 @@ function temHeroiLivreNaTela() {
     if (ult.livres) {
       ult.livres = livresAll || [];
       ult.livre = ult.livres.length > 0;
+      ult.noCastelo = (ult.noCastelo || []).filter(function (t) { return ult.livres.indexOf(t) >= 0; });
       var lst = [];
       for (var tt in ult.estados) lst.push(tt + " " + heroiDaTropa(tt) + ": " + ult.estados[tt]);
       console.log("Coluna: " + lst.join(" | ") + " → " + (ult.livre ? "livre(s): " + ult.livres.join(", ") : "nenhuma livre"));
@@ -1447,6 +1450,16 @@ function farm() {
   if (!temHeroiLivreNaTela()) return "tropas de farm já coletando ou ocupadas (tela principal)";
   // Pela coluna já sabe quais tropas estão livres: vai direto nelas (e no recurso de cada uma)
   if (ULTIMA_COLUNA && ULTIMA_COLUNA.livres && ULTIMA_COLUNA.livres.length) tropas = ULTIMA_COLUNA.livres.map(String);
+  var noCastelo = (ULTIMA_COLUNA && ULTIMA_COLUNA.noCastelo) || [];
+  var agoraF = Date.now();
+  tropas = tropas.filter(function (k) {
+    if (noCastelo.indexOf(Number(k)) >= 0 && castDesconfia[k] && castDesconfia[k] > agoraF) {
+      log("Farm: tropa " + k + " saiu 'no castelo', mas há pouco estava ocupada — pulo por ora (evito busca à toa)");
+      return false;
+    }
+    return true;
+  });
+  if (!tropas.length) return "tropas de farm: as 'livres' da coluna ainda não são confiáveis (estavam ocupadas), vejo de novo depois";
   fecharLista();   // a lista de comícios fica aberta para vigiar; fecha antes de farmar
 
   // Cada tropa vai no SEU recurso (configuração: alimento, madeira, pedra, ouro, nessa ordem a partir da tropa 2).
@@ -1460,6 +1473,7 @@ function farm() {
     for (var k = 0; k < plano.length && !r; k++) if (!semPonto[plano[k]]) r = plano[k];   // o dela não tem ponto: outro
     if (!r) break;   // nenhum recurso com ponto bom agora
     var res = enviarTropa(t, r, est);
+    if (res.indexOf("ocupada") == 0 && noCastelo.indexOf(t) >= 0) castDesconfia[t] = Date.now() + 240000;
     if (res.indexOf("ok:") == 0) {
       var tu = Number(res.substring(3));
       enviadas.push(tu + "→" + r);
@@ -2829,6 +2843,10 @@ function coletarProntas() {
 // Livre = no castelo (fora da coluna) ou com barraquinha (parada). Comício/voltando/coletando/andando = ocupada.
 // Se não conseguir ler a coluna, deixa seguir (true), para não travar as espadas à toa.
 function tropa1LivreNoMapa() {
+  // Controle confiável (o mesmo das tribos): se a tropa 1 foi vista num comício há pouco, está ocupada.
+  // Não tira a tropa 1 do comício para fazer espadas — espadas podem ser feitas a qualquer hora.
+  if (Date.now() < tropa1LivreEm) return false;
+  if (Date.now() - t1VoltandoVisto < 30000) return false;   // a coluna a viu voltando há pouco
   var im = tela(), ls = colunaHerois(im); im.recycle();
   if (!ls || !ls.length) return true;
   var t1 = null;
