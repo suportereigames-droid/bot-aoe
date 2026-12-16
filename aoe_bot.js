@@ -2080,6 +2080,7 @@ function rolarAteSecao(secao) {
     return h;
   }
   function puxa(dir) {   // "cima" = mostra o que está em cima; devolve false se a lista já estava no fim
+    if (acha("lupa")) return false;   // estamos no mapa principal (painel de filas não abriu): NÃO arrasta o mapa
     // Arrasto LENTO e curto (uns 350 px): rápido o jogo "joga" a lista longe e o título passa direto sem aparecer
     var antes = tela(), x = 1000 * fator, a = 300 * fator, b = 650 * fator;
     if (dir == "cima") swipe(x, a, x + random(-5, 5), b, random(1300, 1600));
@@ -2090,6 +2091,7 @@ function rolarAteSecao(secao) {
     return !parou;
   }
   var h = achou();
+  if (!h && acha("lupa")) return false;   // painel de filas não abriu (estamos no mapa): não fica arrastando o mapa
   // Primeiro sobe até o começo da lista, depois desce até o fim; para assim que a lista não mexe mais
   var dirs = ["cima", "baixo"];
   for (var d = 0; d < 2 && !h; d++) {
@@ -2453,6 +2455,12 @@ function treinar(jaAberta, seguir) {
   }
   if (!f.forcado) { fecharLista(); toca(real(f.pos)); espera(1500, 2200); }
   var ir = irDaSecao("hTrein");
+  // Painel não abriu (continuamos no mapa): tenta abrir de novo, em vez de desistir
+  for (var ro = 0; ro < 2 && !ir && !irDaSecao.resgatou && acha("lupa"); ro++) {
+    log("Treino: o painel de filas não abriu, tocando no ícone de novo");
+    fecharLista(); toca(real(f.pos)); espera(1700, 2400);
+    ir = irDaSecao("hTrein");
+  }
   if (irDaSecao.resgatou) treinar.resgatou = (treinar.resgatou || 0) + irDaSecao.resgatou;
   if (!ir && irDaSecao.resgatou) {
     // Resgatou e a lista ficou bagunçada: sai e abre a tela de filas de novo (aí o Inativo aparece certinho)
