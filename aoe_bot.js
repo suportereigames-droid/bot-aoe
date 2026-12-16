@@ -506,7 +506,7 @@ ui.run(function () {
 function tentarIniciar() {
     lerTela();
     if (botThread && botThread.isAlive()) { toast("Espere: o bot ainda está terminando de parar"); return; }
-    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca) { toast("Marque pelo menos uma função"); return; }
+    if (!CFG.tribos && !CFG.farmar && !CFG.comicios && !CFG.construir && !CFG.treinar && !CFG.explorar && !CFG.ajudaAlianca && !CFG.energiaPerfil) { toast("Marque pelo menos uma função"); return; }
     if (CFG.farmar && farmSemHeroi().length) { toast("Farm: escolha os heróis das tropas " + farmSemHeroi().join(", ") + " em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     if ((CFG.comicios || CFG.tribos) && !heroiDaTropa(1)) { toast("Escolha o herói da tropa 1 em Configurar tropas"); if (secaoAberta != "tropas") abrirSecao("tropas"); return; }
     rodando = true;
