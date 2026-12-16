@@ -786,9 +786,10 @@ function capturarTela() {
     var im = null;
     try { im = captureScreen(); } catch (e) { im = null; }
     if (im) { try { if (im.getWidth() > 0 && im.getHeight() > 0) return im; } catch (e) {} }
-    dorme(250);
+    if (i == 5) { try { capturaOk = requestScreenCapture(true); AREA = null; } catch (e) {} }   // reativa a projeção
+    dorme(300);
   }
-  throw "a captura não devolveu imagem (tentei 12x)";
+  throw "a captura não devolveu imagem (tentei várias vezes)";
 }
 function tela() {
   pararAgora();
@@ -3121,19 +3122,22 @@ var capturaOk = false;
 function bot() {
   try {
     posicionarBolha();
-    // Jogo fechado (ou outro app na frente) ao ligar o bot: zera o volume e abre o jogo na hora
-    if (!noJogo()) abrirJogo("O jogo não está aberto");
-    else { status("Começando em 5 segundos..."); dorme(5000); }
     if (!auto.service) {
       log("Ative a Acessibilidade do AutoX! Abrindo as configurações...");
       try { app.startActivity({ action: "android.settings.ACCESSIBILITY_SETTINGS" }); } catch (e) {}
       throw "Acessibilidade desligada";
     }
+    // Pede a captura de tela ANTES de abrir o jogo. Se abrir o jogo antes, o abrirJogo tenta
+    // capturar sem a projeção pronta (ainda mais num reload) e nunca reconhece a lupa/mapa.
     if (!capturaOk) {
       capturaOk = requestScreenCapture(true);
       if (!capturaOk) throw "sem permissão de captura de tela";
       sleep(1500);
     }
+    AREA = null;   // recomputa a área do jogo com um frame novo (evita ficar com uma área travada de um frame ruim)
+    // Jogo fechado (ou outro app na frente) ao ligar o bot: zera o volume e abre o jogo na hora
+    if (!noJogo()) abrirJogo("O jogo não está aberto");
+    else { status("Começando em 5 segundos..."); dorme(5000); }
     device.keepScreenOn();
     var rodar = function (nome, fn) {
       var r;
