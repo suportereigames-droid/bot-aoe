@@ -3447,20 +3447,49 @@ function temVermelhoEm(img, x, y, raio) {
 }
 
 var PAT_POS = { aba: [1169, 110], ir: [900, 395], explorar: [990, 300], patrulhar: [1261, 764] };
-// Acha a bolinha ROXA (missão de patrulha) mais "cheia" no mapa de exploração (pergaminho)
+// Cor do marcador roxo (compasso da missão de patrulha) e cor da setinha/linha verde da rota.
+function roxoMarca(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return r > 120 && b > 150 && r > g + 25 && b > g + 40; }
+function verdeRota(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return g > 160 && g > r + 45 && g > b + 45; }
+// Tem patrulha indo para esse roxinho? A ponta da setinha verde fica no PÉ do postinho (logo abaixo do marcador).
+// Se tiver verde ali embaixo, já tem uma tropa a caminho -> não manda outra para o mesmo lugar.
+function patrulhaIndoPara(img, mx, my) {
+  var n = 0;
+  for (var y = my + 30; y < my + 150 && y < 895; y++) {
+    for (var x = mx - 35; x < mx + 35; x++) {
+      if (x >= 0 && x < 1440 && verdeRota(px(img, x, y))) { n++; if (n > 15) return true; }
+    }
+  }
+  return false;
+}
+// Acha o roxinho mais "cheio" que AINDA NÃO tem patrulha indo (sem setinha verde embaixo).
 function achaBolinhaRoxa(img) {
-  function roxo(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return r > 110 && b > 140 && g < 115 && b > g + 35 && r > g + 20; }
-  var cell = 45, best = null;
+  var cell = 45, celulas = [];
   for (var cy = 150; cy < 700; cy += cell) {
     for (var cx = 400; cx < 1420; cx += cell) {
       var n = 0, sx = 0, sy = 0;
       for (var y = cy; y < cy + cell && y < 700; y += 3) for (var x = cx; x < cx + cell && x < 1420; x += 3) {
-        if (roxo(px(img, x, y))) { n++; sx += x; sy += y; }
+        if (roxoMarca(px(img, x, y))) { n++; sx += x; sy += y; }
       }
-      if (n > 5 && (!best || n > best.n)) best = { n: n, x: sx / n, y: sy / n };
+      if (n > 5) celulas.push({ n: n, x: sx / n, y: sy / n });
     }
   }
-  return best ? [Math.round(best.x), Math.round(best.y)] : null;
+  // junta as células vizinhas no mesmo marcador (cada roxinho ocupa 2x2 células)
+  var marc = [];
+  for (var c = 0; c < celulas.length; c++) {
+    var ce = celulas[c], m = null;
+    for (var i = 0; i < marc.length; i++) if (Math.abs(ce.x - marc[i].x) < 60 && Math.abs(ce.y - marc[i].y) < 60) { m = marc[i]; break; }
+    if (m) { m.sx += ce.x * ce.n; m.sy += ce.y * ce.n; m.n += ce.n; m.x = m.sx / m.n; m.y = m.sy / m.n; }
+    else marc.push({ n: ce.n, sx: ce.x * ce.n, sy: ce.y * ce.n, x: ce.x, y: ce.y });
+  }
+  // escolhe o mais cheio SEM setinha verde embaixo (patrulha já a caminho)
+  var best = null, ocup = 0;
+  for (var k = 0; k < marc.length; k++) {
+    var mx = Math.round(marc[k].x), my = Math.round(marc[k].y);
+    if (patrulhaIndoPara(img, mx, my)) { ocup++; continue; }
+    if (!best || marc[k].n > best.n) best = { n: marc[k].n, x: mx, y: my };
+  }
+  achaBolinhaRoxa.ocupados = ocup;
+  return best ? [best.x, best.y] : null;
 }
 // Alguma patrulha livre? (o card da livre fica dourado/selecionado)
 function patrulhaLivre(img) {
@@ -3482,7 +3511,11 @@ function explorarPatrulhas() {
   var enviadas = 0;
   for (var i = 0; i < 4 && rodando; i++) {
     var im = tela(); var roxa = achaBolinhaRoxa(im); im.recycle();
-    if (!roxa) { log("Patrulhas: não achei bolinha roxa"); break; }
+    if (!roxa) {
+      var oc = achaBolinhaRoxa.ocupados || 0;
+      log(oc ? "Patrulhas: os roxinhos que sobraram já têm patrulha indo (setinha verde)" : (enviadas ? "Patrulhas: não há outra bolinha roxa" : "Patrulhas: não achei bolinha roxa"));
+      break;
+    }
     log("Patrulhas: toco na bolinha roxa " + JSON.stringify(roxa));
     toca(real(roxa)); espera(1300, 1900);
     log("Patrulhas: IR"); toca(real(PAT_POS.ir)); espera(2800, 3600);
