@@ -4,7 +4,7 @@
 //  Facebook, toca no campo, coloca o texto e toca em Concluir. Quem confere e toca em Postar é a pessoa.
 //  Os grupos ficam só no aparelho (não vão para o GitHub).
 // ============================================================
-var VERSAO_SCRIPT = "grupos-10";
+var VERSAO_SCRIPT = "grupos-12";
 console.log("Postar nos Grupos: carregando (" + VERSAO_SCRIPT + ")");
 var store = storages.create("grupos_bot");
 var grupos = store.get("grupos", []) || [];        // [{id, nome, url, regra, cat, feito}]
@@ -236,6 +236,22 @@ function preencher(minha, g) {
     var k = acharCampo(L), ok = k && ant && Math.abs(k.y - ant.y) < 12; ant = k; return ok ? k : null;
   });
   if (!vale()) return;
+  if (!c) {
+    for (var _d = 0; _d < 2; _d++) {
+      if (!vale()) return;
+      try {
+        var _h = (typeof device !== "undefined" && device.height) ? device.height : 1920;
+        var _w = (typeof device !== "undefined" && device.width) ? Math.round(device.width * 0.5) : 540;
+        if (typeof swipe === "function") swipe(_w, Math.round(_h * 0.62), _w, Math.round(_h * 0.46), 300);
+        else if (typeof scrollDown === "function") scrollDown();
+      } catch (_e) {}
+      sleep(1200);
+      var _tela = null;
+      try { _tela = lerTela(); } catch (_e2) {}
+      var _k = acharCampo(_tela || []);
+      if (_k) { c = _k; break; }
+    }
+  }
   if (!c) { desistir("Não achei o campo Escreva algo."); return; }
   click(c.x, c.y); sleep(1500);
   // 2) tela do post: "Crie um post público..." (se já tiver texto, não mexe no rascunho)
@@ -268,7 +284,6 @@ function preencher(minha, g) {
   if (nome) { g.titulo = nome; salvar(); }
   device.vibrate(400);
   console.log("Pronto para a pessoa postar: " + g.nome);
-  toast(igual ? "Confira: parece o mesmo grupo de " + igual.nome + "." : "Pronto. Confira e toque em Postar.");
 }
 
 // ---------------- janelas ----------------
