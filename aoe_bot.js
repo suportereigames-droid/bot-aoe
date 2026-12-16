@@ -779,6 +779,16 @@ function acharArea(img) {
   AREA = { y: top, h: Math.min(gh, h - top) };
   console.log("Área do jogo na captura: y=" + AREA.y + " altura=" + AREA.h + " (largura " + w + ")");
 }
+var proxAvisoPreta = 0;   // controla o aviso de "captura preta" (sem imagem)
+// true quando TODOS os pontos amostrados estão quase pretos = a captura veio sem imagem
+function telaEscura(img) {
+  var w = img.getWidth(), h = img.getHeight(), fr = [0.2, 0.5, 0.8];
+  for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) {
+    var c = px(img, Math.round(fr[i] * w), Math.round(fr[j] * h));
+    if (colors.red(c) + colors.green(c) + colors.blue(c) > 45) return false;   // achei pixel com cor: tem imagem
+  }
+  return true;
+}
 // captureScreen() às vezes volta nula (trocando de app, abrindo o jogo): tenta de novo
 function capturarTela() {
   for (var i = 0; i < 12; i++) {
@@ -802,6 +812,15 @@ function tela() {
   }
   var p = images.resize(src, [1440, 900]);
   if (corte) corte.recycle();
+  // Captura sem imagem (tela toda preta): avisa claramente no log, em vez de ficar parado em silêncio
+  if (telaEscura(p)) {
+    if (Date.now() >= proxAvisoPreta) {
+      var primeira = (proxAvisoPreta === 0);
+      proxAvisoPreta = Date.now() + 120000;
+      log("ERRO: a captura de tela está PRETA (o bot não está recebendo imagem). Pare o bot e inicie de novo aceitando o pedido de captura (\"Iniciar agora\") e confira a Acessibilidade.");
+      if (primeira) { try { capturaOk = requestScreenCapture(true); } catch (e) {} }   // tenta reativar a projeção uma vez
+    }
+  } else if (proxAvisoPreta) { proxAvisoPreta = 0; log("Captura de tela voltou ao normal."); }
   return p;
 }
 function real(p) { return [p[0] * fator, p[1] * fator]; }
@@ -3203,17 +3222,8 @@ function bot() {
     while (rodando) {
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
-      // Ordem de importância: 1) comícios (são raros)  2) tribos (gastar energia)  3) farm
+      // Ordem: comícios → farm → construção → MISSÕES → tribos (as missões têm prioridade; as tribos só pegam a energia que sobrar)
       if (CFG.comicios) vigiarComicio(rodar);
-      if (rodando && CFG.tribos && Date.now() >= proxTribos) {
-        if (CFG.explorar && explPendente) {
-          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
-          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
-        } else {
-          rodar("Tribos", cacadaTribos);
-          proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
-        }
-      }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.farmar && Date.now() >= proxFarm) {
         var rf = rodar("Farm", farm) || "";
@@ -3253,6 +3263,16 @@ function bot() {
         if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
         else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
         else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
+      }
+      // Tribos por último: só ataca quando NÃO há missão pendente (as missões já pegaram a energia)
+      if (rodando && CFG.tribos && Date.now() >= proxTribos) {
+        if (CFG.explorar && explPendente) {
+          // Missões têm prioridade: não gasta energia nas tribos enquanto ainda há missão para fazer
+          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (as missões têm prioridade; ataco as tribos quando elas acabarem)"); proxAvisoTribos = Date.now() + 10 * 60000; }
+        } else {
+          rodar("Tribos", cacadaTribos);
+          proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
+        }
       }
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.ajudaAlianca && Date.now() >= proxAjuda) {
