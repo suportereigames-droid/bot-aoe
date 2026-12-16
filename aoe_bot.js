@@ -3221,7 +3221,7 @@ function bot() {
       var mins = qual == "treino" ? 5 : 15;   // treino: o soldado volta a valer mais rápido (ex.: depois de resgatar)
       if (!ok) { sinalEm[qual] = Date.now() + mins * 60000; console.log("(sinal de " + qual + " ignorado por " + mins + " min: " + r + ")"); }
     };
-    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0;
+    var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0, missoesVazias = false;
     while (rodando) {
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
@@ -3307,17 +3307,20 @@ function bot() {
       if (rodando && CFG.comicios) vigiarComicio(rodar);   // confere o berrante entre uma tarefa e outra
       if (rodando && CFG.explorar && Date.now() >= proxExpl) {
         var rx = rodar("Exploração", exploracao) || "";
+        // Só considero "sem missão" quando a exploração CONFIRMA isso. Falha, "sem energia" ou "tropa 1 ocupada" = ainda há missão (não libera as tribos).
+        missoesVazias = !/sem energia|tropa 1 ocupada|falhou/i.test(rx);
         // Volta no horário de atualização do jogo (lido na tela); se não conseguiu ler ou falhou, tenta de novo em 15 min
         if (/sem energia/.test(rx)) proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 60 * 60000;
         else if (/tropa 1 ocupada/.test(rx)) proxExpl = Date.now() + 10 * 60000;   // tropa 1 num comício: volta logo para fazer as espadas
-        else proxExpl = (explProxima > Date.now() && !/falhou/.test(rx)) ? explProxima : Date.now() + 15 * 60000;
+        else if (/falhou/.test(rx)) proxExpl = Date.now() + 3 * 60000;   // falhou ao abrir as missões: tenta de novo em 3 min (não vai pras tribos)
+        else proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 15 * 60000;
       }
       // Tribos por último: só ataca quando não há missão pendente. As missões voltam no horário de atualização
       // que o bot leu e guardou (explProxima); não fica re-verificando toda hora.
       if (rodando && CFG.tribos && Date.now() >= proxTribos) {
-        if (CFG.explorar && explPendente) {
-          // Ainda há missão para fazer: as missões têm prioridade
-          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (ainda há missão; só ataco quando não tiver nenhuma)"); proxAvisoTribos = Date.now() + 10 * 60000; }
+        if (CFG.explorar && !missoesVazias) {
+          // Só ataco as tribos depois que a exploração CONFIRMAR que não há missão. Pendente ou falha = espera.
+          if (Date.now() >= proxAvisoTribos) { log("Tribos: em espera (ainda não confirmei que não há missão)"); proxAvisoTribos = Date.now() + 10 * 60000; }
         } else {
           rodar("Tribos", cacadaTribos);
           proxTribos = Date.now() + Math.max(3, CFG.intervalo + random(-3, 3)) * 60000;
