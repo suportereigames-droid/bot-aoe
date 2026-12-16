@@ -3359,14 +3359,14 @@ function dataDeHoje() { var d = new Date(); return d.getFullYear() + "-" + (d.ge
 var INTERVALO_ENERGIA_PERFIL_MS = 24 * 60 * 60 * 1000;
 
 var ENERGIA_PERFIL_POS = {
-  // Ajuste [x, y] na escala 1440x900 conforme o seu aparelho:
-  avatar: [72, 62],              // centro do avatar do governante na tela inicial/mapa
-  bolinhaAvatar: [108, 28],      // ponto vermelho no canto superior direito do avatar
-  maisEnergia: [1376, 268],      // botão "+" ao lado de Energia em INFORMAÇÕES DE GOVERNANTE
-  pontoMaisEnergia: [1394, 254], // pontinho vermelho no canto superior direito do "+"
-  resgatarUsar: [1112, 388],     // botão "Resgatar e usar" (1/1) em SUPRIMENTOS DE ENERGIA
-  xSuprimentos: [1365, 122],     // "X" no canto superior direito de SUPRIMENTOS DE ENERGIA
-  voltarPerfil: [66, 30]         // setinha "<-" em INFORMAÇÕES DE GOVERNANTE
+  // Medido nos prints do aparelho (escala 1440x900):
+  avatar: [68, 61],              // centro do avatar do governante na tela inicial/mapa
+  bolinhaAvatar: [95, 21],       // diamante vermelho no canto superior direito do avatar
+  maisEnergia: [1369, 241],      // botão "+" ao lado de Energia em INFORMAÇÕES DE GOVERNANTE
+  pontoMaisEnergia: [1392, 224], // pontinho vermelho no canto superior direito do "+"
+  resgatarUsar: [1106, 351],     // botão "Resgatar e usar" (1/1) em SUPRIMENTOS DE ENERGIA
+  xSuprimentos: [1339, 98],      // "X" no canto superior direito de SUPRIMENTOS DE ENERGIA
+  voltarPerfil: [76, 33]         // setinha "<-" em INFORMAÇÕES DE GOVERNANTE
 };
 
 function temVermelhoEm(img, x, y, raio) {
@@ -3385,36 +3385,33 @@ function temVermelhoEm(img, x, y, raio) {
 }
 
 function verificarEnergiaPerfilDiaria() {
-  // Uma vez por dia: se hoje já foi resolvido, não mexe mais até amanhã.
+  // Uma vez por dia: se hoje já foi verificado, não mexe mais até amanhã.
   if (store.get(DIA_ENERGIA_PERFIL_KEY, "") === dataDeHoje()) return "";
 
   garantirMapa();
-  var img = tela();
-  var temAvisoAvatar = temVermelhoEm(img, ENERGIA_PERFIL_POS.bolinhaAvatar[0], ENERGIA_PERFIL_POS.bolinhaAvatar[1], 6);
-  img.recycle();
-
-  // Sem notificação vermelha no perfil agora: não entra; tenta de novo mais tarde no mesmo dia
-  if (!temAvisoAvatar) return "";
-
-  log("Energia do perfil: notificação vermelha detectada, abrindo perfil");
+  // Abre o perfil DIRETO (não depende da bolinha do avatar, que pode ser de outras coisas).
+  // Uma vez por dia: entra no perfil e decide pela bolinha do "+", que só aparece quando há energia para coletar.
+  log("Energia do perfil: verificação do dia, abrindo o perfil");
   toca(real(ENERGIA_PERFIL_POS.avatar));
   espera(1500, 2200);
 
   var imgPerfil = tela();
-  var temPontoMais = temVermelhoEm(imgPerfil, ENERGIA_PERFIL_POS.pontoMaisEnergia[0], ENERGIA_PERFIL_POS.pontoMaisEnergia[1], 5);
+  var temPontoMais = temVermelhoEm(imgPerfil, ENERGIA_PERFIL_POS.pontoMaisEnergia[0], ENERGIA_PERFIL_POS.pontoMaisEnergia[1], 6);
   imgPerfil.recycle();
 
   if (!temPontoMais) {
-    log("Energia do perfil: sem pontinho vermelho no '+', voltando");
+    // "+" sem bolinha vermelha = não há energia para coletar hoje. Marca o dia e volta.
+    log("Energia do perfil: '+' sem bolinha vermelha, nada para coletar hoje");
     var bVoltar = esperaVoltar(2);
     if (bVoltar) toca(bVoltar);
     else toca(real(ENERGIA_PERFIL_POS.voltarPerfil));
     espera(1200, 1700);
     sairDasTelas();
     store.put(DIA_ENERGIA_PERFIL_KEY, dataDeHoje());
-    return "OK: nada para resgatar hoje (vejo de novo amanhã)";
+    return "OK: nada para coletar hoje (vejo de novo amanhã)";
   }
 
+  log("Energia do perfil: '+' com bolinha vermelha, coletando");
   toca(real(ENERGIA_PERFIL_POS.maisEnergia));
   espera(1400, 2000);
 
