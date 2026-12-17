@@ -3464,7 +3464,7 @@ function temVermelhoEm(img, x, y, raio) {
 var PAT_POS = { aba: [1169, 110], ir: [900, 395], explorar: [990, 300], patrulhar: [1261, 764] };
 // Cor do marcador roxo (compasso da missão de patrulha) e cor da setinha/linha verde da rota.
 function roxoMarca(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return r > 120 && b > 150 && r > g + 25 && b > g + 40; }
-function verdeRota(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return g > 160 && g > r + 45 && g > b + 45; }
+function verdeRota(c) { var r = colors.red(c), g = colors.green(c), b = colors.blue(c); return g > 160 && b > 108 && g > b + 22 && g > r + 28; }  // verde MENTA da patrulha (azul alto); exclui o peão/torre verde da vila (azul baixo)
 // Estado do roxinho pelo verde:
 //  - "concluida": ✓ verde DENTRO do marcador (patrulha terminou -> coletar)
 //  - "andando":  setinha verde no PÉ do postinho (patrulha a caminho -> esperar)
