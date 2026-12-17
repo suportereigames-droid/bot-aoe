@@ -3364,7 +3364,7 @@ function bot() {
         else if (/falhou/.test(rx)) proxExpl = Date.now() + 3 * 60000;   // falhou ao abrir as missões: tenta de novo em 3 min (não vai pras tribos)
         else proxExpl = explProxima > Date.now() ? explProxima : Date.now() + 15 * 60000;
       }
-      // Patrulhas (bolinhas roxas): última das missões da Exploração, antes das tribos. Não gasta energia nem a tropa 1.
+      // Patrulhas (bolinhas roxas): última das missões da Exploração, antes das tribos. Coleta concluídas sempre; mandar nova gasta 5 de energia (checado dentro).
       if (rodando && CFG.explorar && CFG.mPatrulha && Date.now() >= proxPatrulha && missoesVazias) {
         TAREFA = "Patrulhas"; PASSOS = [];
         var rpa = rodar("Patrulhas", explorarPatrulhas) || "";
@@ -3551,6 +3551,9 @@ function esperarBotao(nome, reg, seg) {
 }
 // Envia patrulhas para as missões de exploração (bolinhas roxas): roxa -> IR -> EXPLORAR -> PATRULHAR, repetindo.
 function explorarPatrulhas() {
+  garantirMapa();
+  var ePat = energia(true) * CFG.energiaMax;              // mandar patrulha (EXPLORAR) gasta 5 de energia
+  var podeMandar = ePat >= (RESERVA_EXPL + 5);            // sem energia: só coleto as concluídas
   if (!abrirExploracao()) { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return "falhou: não abriu a Exploração"; }
   toca(real(PAT_POS.aba)); espera(1200, 1700);   // garante a aba EXPLORAÇÃO
   // 1) COLETA as patrulhas concluídas (✓ verde): clica no marcador e resgata igual às outras missões.
@@ -3569,8 +3572,9 @@ function explorarPatrulhas() {
   }
   // 2) MANDA patrulha nos compassos LIVRES
   var enviadas = 0, jaTentei = [];   // roxinhos já patrulhados/tentados NESTA rodada (zera a cada rodada)
-  function voltarMapaPatrulha() { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return false; toca(real(PAT_POS.aba)); espera(1200, 1700); return true; }
-  for (var i = 0; i < 8 && rodando; i++) {
+  var voltarMapaPatrulha = function () { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return false; toca(real(PAT_POS.aba)); espera(1200, 1700); return true; };
+  if (!podeMandar) log("Patrulhas: sem energia para mandar novas (tenho " + Math.round(ePat) + ", preciso de " + (RESERVA_EXPL + 5) + ") — fica para quando tiver energia");
+  for (var i = 0; podeMandar && i < 8 && rodando; i++) {
     var im = tela(); var roxa = achaBolinhaRoxa(im, jaTentei); im.recycle();
     if (!roxa) {
       var oc = achaBolinhaRoxa.ocupados || 0;
