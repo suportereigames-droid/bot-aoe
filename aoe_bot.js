@@ -3506,10 +3506,16 @@ function marcadoresRoxos(img) {
   return marc;
 }
 // Roxinho LIVRE mais "cheio" (compasso puro) para mandar patrulha.
-function achaBolinhaRoxa(img) {
+function achaBolinhaRoxa(img, evitar) {
+  function pertoDeAlgum(x, y) {
+    if (!evitar) return false;
+    for (var j = 0; j < evitar.length; j++) { var dx = x - evitar[j][0], dy = y - evitar[j][1]; if (dx * dx + dy * dy < 60 * 60) return true; }
+    return false;
+  }
   var ms = marcadoresRoxos(img), best = null, oc = 0;
   for (var i = 0; i < ms.length; i++) {
     if (ms[i].estado != "livre") { oc++; continue; }
+    if (pertoDeAlgum(ms[i].x, ms[i].y)) continue;   // já patrulhei/tentei esse NESTA rodada
     if (!best || ms[i].n > best.n) best = ms[i];
   }
   achaBolinhaRoxa.ocupados = oc;
@@ -3562,31 +3568,31 @@ function explorarPatrulhas() {
     toca(real(PAT_POS.aba)); espera(1200, 1700);
   }
   // 2) MANDA patrulha nos compassos LIVRES
-  var enviadas = 0;
-  for (var i = 0; i < 4 && rodando; i++) {
-    var im = tela(); var roxa = achaBolinhaRoxa(im); im.recycle();
+  var enviadas = 0, jaTentei = [];   // roxinhos já patrulhados/tentados NESTA rodada (zera a cada rodada)
+  function voltarMapaPatrulha() { sairDasTelas(); garantirMapa(); if (!abrirExploracao()) return false; toca(real(PAT_POS.aba)); espera(1200, 1700); return true; }
+  for (var i = 0; i < 8 && rodando; i++) {
+    var im = tela(); var roxa = achaBolinhaRoxa(im, jaTentei); im.recycle();
     if (!roxa) {
       var oc = achaBolinhaRoxa.ocupados || 0;
       log(oc ? "Patrulhas: os roxinhos que sobraram já têm patrulha (a caminho ou concluída)" : (enviadas ? "Patrulhas: não há outro compasso livre" : "Patrulhas: não achei compasso livre"));
       break;
     }
+    jaTentei.push(roxa);   // marca ANTES, para não re-selecionar esse mesmo nesta rodada (mesmo se falhar)
     log("Patrulhas: toco na bolinha roxa " + JSON.stringify(roxa));
     toca(real(roxa)); espera(900, 1300);
     var pIr = esperarBotao("pIr", [380, 150, 1060, 460], 5);
-    if (!pIr) { log("Patrulhas: não apareceu o botão IR, pulo"); sairDasTelas(); garantirMapa(); break; }
+    if (!pIr) { log("Patrulhas: não apareceu o botão IR, tento o próximo"); if (!voltarMapaPatrulha()) break; continue; }
     log("Patrulhas: IR"); toca(real(pIr)); espera(2200, 3000);
     var pEx = esperarBotao("pExpl", [520, 120, 920, 520], 6);
-    if (!pEx) { log("Patrulhas: não apareceu o botão EXPLORAR, pulo"); sairDasTelas(); garantirMapa(); break; }
+    if (!pEx) { log("Patrulhas: não apareceu o botão EXPLORAR, tento o próximo"); if (!voltarMapaPatrulha()) break; continue; }
     log("Patrulhas: EXPLORAR"); toca(real(pEx)); espera(1600, 2300);
     var im2 = tela(); var livre = patrulhaLivre(im2); im2.recycle();
     if (!livre) { log("Patrulhas: nenhuma patrulha livre (todas ocupadas)"); sairDasTelas(); garantirMapa(); break; }
     var pPa = esperarBotao("pPatr", [950, 640, 490, 260], 4);
-    if (!pPa) { log("Patrulhas: não apareceu o botão PATRULHAR, pulo"); sairDasTelas(); garantirMapa(); break; }
+    if (!pPa) { log("Patrulhas: não apareceu o botão PATRULHAR, tento o próximo"); if (!voltarMapaPatrulha()) break; continue; }
     log("Patrulhas: PATRULHAR"); toca(real(pPa)); espera(2200, 3000);
     enviadas++;
-    sairDasTelas(); garantirMapa();
-    if (!abrirExploracao()) break;
-    toca(real(PAT_POS.aba)); espera(1200, 1700);
+    if (!voltarMapaPatrulha()) break;
   }
   garantirMapa();
   var partes = [];
