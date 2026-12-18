@@ -1645,16 +1645,15 @@ function fecharLista() {
 function lerAlvo() {
   var img = tela();
   var est = !!achaEmImg(img, "estand", [1000, 60, 320, 120]);
-  if (!est) {
-    var txt = lerTexto(img, [1040, 75, 250, 70], 2);
-    if (/standar|ndarte|preto/i.test(txt)) est = true;
-  }
+  var txt = lerTexto(img, [1000, 70, 340, 80], 2);
+  if (!est && /standar|ndarte|preto/i.test(txt)) est = true;
+  var gig = /gigante|b.rbar/i.test(txt);   // Gigante Bárbaro: sempre entra, igual ao Estandarte (ignora o nível)
   // Distância de quem chamou (ex.: "33 km", embaixo do nome)
   var km = null, tk = lerTexto(img, [765, 165, 125, 45], 3);
   var mk = /(\d[\d.,]*)\s*k/i.exec(tk) || /(\d+)/.exec(tk);
   if (mk) km = parseFloat(mk[1].replace(/\./g, "").replace(",", "."));
   img.recycle();
-  return { estandarte: est, nivel: lerNivel(), km: km };
+  return { estandarte: est, gigante: gig, nivel: lerNivel(), km: km };
 }
 
 var autoVistoEm = 0;   // quando o "Auto." (Batalha Automática da tropa 1) foi visto no mapa
@@ -1803,15 +1802,15 @@ function comicios() {
     var al = lerAlvo();
     // Já está na tela do comício: se ele é o escolhido de qualquer jeito, entra direto (sem voltar e abrir de novo).
     // Escolhido = Estandarte Preto (o primeiro, a lista está em ordem de tempo) ou o único/último que sobrou sem outro bom antes.
-    var serveJa = !(al.km !== null && al.km > CFG.distMax) && (al.estandarte || al.nivel >= CFG.comNivelMin);
+    var serveJa = !(al.km !== null && al.km > CFG.distMax) && (al.estandarte || al.gigante || al.nivel >= CFG.comNivelMin);
     var estAntes = conferidos.some(function (c) { return c.est; });
     var ultimo = i == Math.min(todos.length, 6) - 1;
     // Também entra direto se ele acaba logo (menos de 60 s): conferindo os outros ele some antes de voltar
     var acabaLogo = lin.seg !== null && lin.seg < 60 && !conferidos.length;
-    if (serveJa && !estAntes && (al.estandarte || (ultimo && !conferidos.length) || acabaLogo)) {
-      var dsc = al.estandarte ? "Estandarte Preto" : "Nv." + al.nivel;
+    if (serveJa && !estAntes && (al.estandarte || al.gigante || (ultimo && !conferidos.length) || acabaLogo)) {
+      var dsc = al.estandarte ? "Estandarte Preto" : (al.gigante ? "Gigante Bárbaro" : "Nv." + al.nivel);
       console.log("Comício " + (i + 1) + ": " + dsc + (al.km !== null ? ", " + al.km + " km" : "") + " — é o escolhido, entrando direto");
-      COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "ok", longe: false, bom: { prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel } });
+      COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "ok", longe: false, bom: { prazo: todos[i].prazo, est: al.estandarte, gig: al.gigante, nivel: al.nivel, nome: dsc } });
       return entrarNoAberto(dsc);
     }
     voltarDetalhes();
@@ -1826,8 +1825,8 @@ function comicios() {
     }
     console.log("Comício " + (i + 1) + ": " + (al.estandarte ? "ESTANDARTE PRETO " : "") + "Nv." + al.nivel +
       (al.km !== null ? ", " + al.km + " km" : "") + (lin.seg !== null ? ", " + lin.seg + "s" : ""));
-    if (al.estandarte || al.nivel >= CFG.comNivelMin) {
-      var bom = { prazo: todos[i].prazo, est: al.estandarte, nivel: al.nivel };
+    if (al.estandarte || al.gigante || al.nivel >= CFG.comNivelMin) {
+      var bom = { prazo: todos[i].prazo, est: al.estandarte, gig: al.gigante, nivel: al.nivel, nome: (al.estandarte ? "Estandarte Preto" : al.gigante ? "Gigante Bárbaro" : "Nv." + al.nivel) };
       conferidos.push(bom);
       COM_RECUSADOS.push({ prazo: todos[i].prazo, motivo: "ok", longe: false, bom: bom });   // lembra que serve
     }
@@ -1844,9 +1843,9 @@ function comicios() {
   for (var oi = 0; oi < ordem.length; oi++) {
     var escolha = ordem[oi];
     var alvo = acharLinhaPorPrazo(escolha.prazo);
-    if (!alvo) { console.log("Comício escolhido (" + (escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel) + ") já partiu, tentando o próximo"); continue; }
+    if (!alvo) { console.log("Comício escolhido (" + (escolha.nome || (escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel)) + ") já partiu, tentando o próximo"); continue; }
     if (!abrirLinha(alvo)) { voltarDetalhes(); continue; }
-    return entrarNoAberto(escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel);
+    return entrarNoAberto(escolha.nome || (escolha.est ? "Estandarte Preto" : "Nv." + escolha.nivel));
   }
   return "os comícios bons já partiram enquanto eu conferia (tento de novo no próximo)";
 }
