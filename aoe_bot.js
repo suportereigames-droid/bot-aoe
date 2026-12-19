@@ -1441,6 +1441,16 @@ function enviarTropa(t, r, est) {
   // A tela às vezes demora para fechar depois do MOBILIZAR: espera até ~6 s antes de dizer que não foi
   var ainda = true;
   for (var w = 0; w < 6 && ainda; w++) { ainda = !!acha("mob"); if (ainda) sleep(1000); }
+  // Se o MOBILIZAR continuar na tela, o jogo pode ter ignorado o toque: tenta mais uma vez antes de desistir
+  if (ainda) {
+    var mob2 = acha("mob");
+    if (mob2) {
+      log("Farm: o MOBILIZAR não respondeu, tocando de novo (tropa " + t + ")");
+      toca(mob2); espera(2000, 3000);
+      ainda = true;
+      for (var w2 = 0; w2 < 6 && ainda; w2++) { ainda = !!acha("mob"); if (ainda) sleep(1000); }
+    }
+  }
   if (ainda) { fecharTropas(); return "falhou: o MOBILIZAR não funcionou (tropa " + t + ")"; }
   est[t] = "ocupado";
   return "ok:" + t;
