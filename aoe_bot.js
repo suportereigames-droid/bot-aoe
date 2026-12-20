@@ -805,6 +805,15 @@ function telaEscura(img) {
   }
   return true;
 }
+// Liga a tela do tablet se estiver apagada (senão a captura vem preta e o bot fica parado).
+function acordarTela() {
+  try {
+    var off = false;
+    try { off = (device.isScreenOn && !device.isScreenOn()); } catch (e) {}
+    try { device.wakeUpIfNeeded(); } catch (e) { device.wakeUp(); }
+    if (off) { log("Tela apagada: liguei a tela do tablet"); dorme(1200); }
+  } catch (e) {}
+}
 // captureScreen() às vezes volta nula (trocando de app, abrindo o jogo): tenta de novo
 function capturarTela() {
   for (var i = 0; i < 12; i++) {
@@ -830,6 +839,7 @@ function tela() {
   if (corte) corte.recycle();
   // Captura sem imagem (tela toda preta): avisa claramente no log, em vez de ficar parado em silêncio
   if (telaEscura(p)) {
+    try { acordarTela(); } catch (e) {}   // tela preta pode ser o tablet apagado: liga
     if (Date.now() >= proxAvisoPreta) {
       var primeira = (proxAvisoPreta === 0);
       proxAvisoPreta = Date.now() + 120000;
@@ -3289,6 +3299,7 @@ function bot() {
     };
     var falhas = 0, proxTribos = 0, proxFarm = 0, proxConst = 0, proxTreino = 0, proxExpl = 0, proxEnergiaExpl = 0, proxAjuda = 0, proxAvisoTribos = 0, missoesVazias = false, proxPatrulha = 0;
     while (rodando) {
+      acordarTela();   // se o tablet estiver com a tela apagada, liga antes de qualquer coisa
       if (!vigiaJogo()) { dorme(10000); continue; }
       var agoraMs = Date.now();
       // Ordem: comícios → farm → construção → ajuda → energia do perfil → treino → MISSÕES → tribos (missões em penúltimo, tribos por último; tribos só pegam a energia que sobrar)
