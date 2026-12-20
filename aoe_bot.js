@@ -3217,6 +3217,7 @@ function vigiaJogo() {
 var capturaOk = false;
 function bot() {
   try {
+    acordarTela();   // Play (inclusive pelo painel) com o tablet apagado: liga a tela antes de tudo
     posicionarBolha();
     if (!auto.service) {
       log("Ative a Acessibilidade do AutoX! Abrindo as configurações...");
