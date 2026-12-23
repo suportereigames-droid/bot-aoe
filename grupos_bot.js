@@ -22,7 +22,10 @@ var anuncio = store.get("anuncio", "") || "";
 
 var catAtual = store.get("catAtual", "") || "";      // "" = todas as categorias
 var pulados = [], atual = null, aberto = false, janela = null, ocupado = false;
-var agenda = store.get("agenda", null) || { ligado: true, hora: "06:00", cat: "Supercel", desde: 0 };   // o app lê "agenda" para abrir no horário
+var agenda = store.get("agenda", null) || { ligado: false, hora: "06:00", cat: "Supercel", desde: 0 };   // o app lê "agenda" para abrir no horário
+// Auto-abrir o Facebook no horário foi DESATIVADO: o bot que você deixar no Play (ex.: AoE) roda sozinho,
+// o Facebook nunca abre do nada. Para religar no futuro, é só remover estas duas linhas.
+agenda.ligado = false; try { store.put("agenda", agenda); } catch (e) {}
 
 // --- SEED INICIAL (24 GRUPOS / CATEGORIA SUPERCEL / 06:00) ---
 (function () {
